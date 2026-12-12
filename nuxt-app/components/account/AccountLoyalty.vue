@@ -74,29 +74,29 @@ const fmtMoney = (value: number | string | null | undefined) => {
 </script>
 
 <template>
-  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+  <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+    <div class="mb-5 space-y-4">
       <h2 class="text-lg font-semibold text-slate-900">{{ t('loyalty.title') }}</h2>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex items-center gap-2 rounded-lg bg-emerald-50 text-emerald-700 px-3 py-1 ring-1 ring-emerald-200">
-          <span class="text-sm font-semibold">{{ totalPointsComputed }}</span>
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div class="flex flex-row-reverse items-center justify-between gap-2 rounded-lg sm:flex-col sm:items-start bg-emerald-50 text-emerald-700 p-3 ring-1 ring-emerald-200">
+          <span class="text-lg font-semibold">{{ totalPointsComputed }}</span>
           <span class="text-xs">{{ t('loyalty.availablePoints') }}</span>
         </div>
-        <div class="inline-flex items-center gap-2 rounded-lg bg-blue-50 text-blue-700 px-3 py-1 ring-1 ring-blue-200">
-          <span class="text-sm font-semibold">{{ totalEarned || 0 }}</span>
+        <div class="flex flex-row-reverse items-center justify-between gap-2 rounded-lg sm:flex-col sm:items-start bg-blue-50 text-blue-700 p-3 ring-1 ring-blue-200">
+          <span class="text-lg font-semibold">{{ totalEarned || 0 }}</span>
           <span class="text-xs">{{ t('loyalty.earned') }}</span>
         </div>
-        <div class="inline-flex items-center gap-2 rounded-lg bg-red-50 text-red-700 px-3 py-1 ring-1 ring-red-200">
-          <span class="text-sm font-semibold">{{ totalRedeemed || 0 }}</span>
+        <div class="flex flex-row-reverse items-center justify-between gap-2 rounded-lg sm:flex-col sm:items-start bg-red-50 text-red-700 p-3 ring-1 ring-red-200">
+          <span class="text-lg font-semibold">{{ totalRedeemed || 0 }}</span>
           <span class="text-xs">{{ t('loyalty.redeemed') }}</span>
         </div>
       </div>
     </div>
 
     <!-- Table -->
-    <div class="overflow-hidden rounded-xl ring-1 ring-slate-200">
+    <div class="overflow-x-auto rounded-xl ring-1 ring-slate-200">
       <!-- Loading skeleton -->
       <div v-if="loading" class="divide-y divide-slate-200">
         <div v-for="i in 6" :key="i" class="p-4 grid grid-cols-12 gap-3 animate-pulse bg-white">
@@ -114,32 +114,32 @@ const fmtMoney = (value: number | string | null | undefined) => {
       </div>
 
       <!-- Rows -->
-      <table v-else class="min-w-full text-sm bg-white">
+      <table v-else class="account-records min-w-full text-sm bg-white">
         <thead class="bg-slate-50 text-slate-600">
           <tr>
-            <th class="text-left px-4 py-3 font-medium">{{ t('loyalty.date') }}</th>
-            <th class="text-left px-4 py-3 font-medium">{{ t('loyalty.reference') }}</th>
-            <th class="text-left px-4 py-3 font-medium">{{ t('loyalty.activity') }}</th>
-            <th class="text-right px-4 py-3 font-medium">{{ t('loyalty.earned') }}</th>
-            <th class="text-right px-4 py-3 font-medium">{{ t('loyalty.redeemed') }}</th>
-            <th class="text-right px-4 py-3 font-medium">{{ t('loyalty.amount') }}</th>
-            <th class="text-right px-4 py-3 font-medium">{{ t('loyalty.balance') }}</th>
+            <th scope="col" class="text-start px-4 py-3 font-medium">{{ t('loyalty.date') }}</th>
+            <th scope="col" class="text-start px-4 py-3 font-medium">{{ t('loyalty.reference') }}</th>
+            <th scope="col" class="text-start px-4 py-3 font-medium">{{ t('loyalty.activity') }}</th>
+            <th scope="col" class="text-end px-4 py-3 font-medium">{{ t('loyalty.earned') }}</th>
+            <th scope="col" class="text-end px-4 py-3 font-medium">{{ t('loyalty.redeemed') }}</th>
+            <th scope="col" class="text-end px-4 py-3 font-medium">{{ t('loyalty.amount') }}</th>
+            <th scope="col" class="text-end px-4 py-3 font-medium">{{ t('loyalty.balance') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
           <tr v-for="tx in rows" :key="tx.id" class="hover:bg-slate-50/60 transition-colors">
-            <td class="px-4 py-3 whitespace-nowrap text-slate-800">
+            <td :data-label="t('loyalty.date')" class="px-4 py-3 whitespace-nowrap text-slate-800">
               {{ fmtDate(tx.created_at) }}
             </td>
 
-            <td class="px-4 py-3">
+            <td :data-label="t('loyalty.reference')" class="px-4 py-3">
               <div class="font-medium text-slate-900">{{ tx.Loyalty_Transaction_Code }}</div>
               <div v-if="tx.Orders_Placed_Id" class="text-xs text-slate-500">
                 {{ t('loyalty.orderNumber', { id: tx.Orders_Placed_Id }) }}
               </div>
             </td>
 
-            <td class="px-4 py-3">
+            <td :data-label="t('loyalty.activity')" class="px-4 py-3">
               <div
                 class="inline-flex items-center gap-2 rounded-full px-2.5 py-1"
                 :class="tx.kind==='credit' ? 'bg-blue-50 ring-1 ring-blue-100' :
@@ -167,19 +167,19 @@ const fmtMoney = (value: number | string | null | undefined) => {
               </div>
             </td>
 
-            <td class="px-4 py-3 text-right">
+            <td :data-label="t('loyalty.earned')" class="px-4 py-3 text-end">
               <span class="text-slate-900 font-medium">{{ tx.credit || 0 }}</span>
             </td>
 
-            <td class="px-4 py-3 text-right">
+            <td :data-label="t('loyalty.redeemed')" class="px-4 py-3 text-end">
               <span class="text-slate-900 font-medium">{{ tx.debit || 0 }}</span>
             </td>
 
-            <td class="px-4 py-3 text-right">
+            <td :data-label="t('loyalty.amount')" class="px-4 py-3 text-end">
               <span class="text-slate-900 font-medium">{{ tx.redeemedAmount ? fmtMoney(tx.redeemedAmount) : '—' }}</span>
             </td>
 
-            <td class="px-4 py-3 text-right">
+            <td :data-label="t('loyalty.balance')" class="px-4 py-3 text-end">
               <span class="font-semibold text-emerald-600">{{ tx.balanceAfter }}</span>
             </td>
           </tr>
@@ -197,7 +197,7 @@ const fmtMoney = (value: number | string | null | undefined) => {
           </span>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <select
             :value="pagination.per_page"
             @change="emit('per-page-change', Number(($event.target as HTMLSelectElement).value))"

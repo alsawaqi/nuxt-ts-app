@@ -15,8 +15,7 @@ test('shared layouts keep routed content in a stable flex item before the footer
 
 test('storefront grid track lists use Tailwind arbitrary-value spaces', async () => {
   const expectations = new Map([
-    ['layouts/inc/header.vue', ['grid-cols-[auto_1fr_auto]', 'md:grid-cols-[1fr_auto_1fr]']],
-    ['pages/index.vue', ['grid-cols-[auto_1fr_auto]', 'lg:grid-cols-[minmax(280px,420px)_1fr]']],
+    ['pages/index.vue', ['lg:grid-cols-[minmax(280px,420px)_1fr]']],
     ['components/account/AccountAddresses.vue', ['grid-cols-[120px_1fr]']],
     ['components/account/AccountProfile.vue', ['grid-cols-[120px_1fr]']],
     ['components/account/AccountOrders.vue', ['lg:grid-cols-[minmax(0,1fr)_320px]']],
@@ -32,22 +31,27 @@ test('storefront grid track lists use Tailwind arbitrary-value spaces', async ()
   }
 })
 
-test('storefront headers keep a compact responsive height contract', async () => {
-  for (const path of ['layouts/inc/header.vue', 'pages/index.vue']) {
-    const contents = await source(path)
-    const header = contents.match(/<header\b[\s\S]*?<\/header>/)?.[0]
-
-    assert.ok(header, `${path} must contain the storefront header`)
-    assert.ok(header.includes('h-8 px-3 sm:px-5'), `${path} must keep the utility bar compact`)
-    assert.ok(header.includes('lg:gap-4 py-2'), `${path} must keep the main row compact`)
-    assert.ok(header.includes('h-9 w-auto object-contain sm:h-10 md:h-10 lg:h-11'), `${path} must use the compact responsive logo scale`)
-    assert.ok(header.includes('mt-1 text-[13px] sm:text-sm'), `${path} must use the compact business name scale`)
-    assert.ok(header.includes('h-1 bg-[#2f5fb6]'), `${path} must use the slim brand divider`)
-    assert.ok(header.includes('md:px-6 py-2'), `${path} must keep the search row compact`)
-    assert.doesNotMatch(header, /lg:h-16/)
-    assert.doesNotMatch(header, /sm:py-4/)
-    assert.doesNotMatch(header, /hidden md:inline-flex inline-flex/)
+test('every shopping page uses the same branded navigation, search and cart', async () => {
+  const layout = await source('layouts/layouts.vue')
+  const home = await source('pages/index.vue')
+  const header = await source('layouts/inc/header.vue')
+  assert.match(layout, /<Header\s*\/>/)
+  assert.match(home, /layout: 'layouts'/)
+  assert.doesNotMatch(home, /<header\b|<SearchAutocomplete/)
+  for (const control of ['src="/logonew1.jpg"', '<SearchAutocomplete', 'to="/cart"', '<LanguageSwitcher',
+    'aria-controls="store-menu"', ':aria-expanded="mobileMenuOpen"', '@keydown.esc', 'menuButton.value?.focus()']) {
+    assert.ok(header.includes(control), control)
   }
+})
+
+test('home navigation retains category context and discards stale responses', async () => {
+  const home = await source('pages/index.vue')
+  const header = await source('layouts/inc/header.vue')
+  assert.ok(header.includes('query: { section, deptId, subId }'))
+  assert.ok(home.includes('watch([selectedDepartment, selectedSubCategory], loadCategories)'))
+  assert.ok(home.includes('if (version !== requestVersion) return'))
+  assert.ok(home.includes('if (version === requestVersion) subSubCategories.value'))
+  assert.ok(home.includes(':to="itemLocation(item)"'))
 })
 
 test('Tailwind 4 keeps the storefront legacy cursor and border defaults', async () => {
@@ -83,8 +87,7 @@ test('cart preserves address preferences during loading and temporary failures',
 
 test('home category grids and lists pass missing paths through the image fallback', async () => {
   const home = await source('pages/index.vue')
-  for (const item of ['department', 'sub', 'subSub']) {
-    assert.equal(home.split('imageSrc(getItemImage(' + item + '))').length - 1, 2)
-  }
+  assert.ok(home.includes('imageSrc(getItemImage(item))'))
+  assert.ok(home.includes('v-for="(item, index) in categoryItems"'))
   assert.ok(home.includes('imageSrc(brand.Brands_Image_Path)'))
 })

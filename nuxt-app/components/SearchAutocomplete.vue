@@ -132,7 +132,7 @@ function label(item: SearchItem) {
 
 <template>
   <div ref="box" class="relative">
-    <div class="flex min-h-11 items-stretch rounded-full bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-[#2F5FB6] transition">
+    <div class="flex min-h-11 items-stretch rounded-lg bg-slate-50 ring-1 ring-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-[#2F5FB6] transition">
       <input
         :value="q"
         @input="onInput"
@@ -142,7 +142,7 @@ function label(item: SearchItem) {
         @focus="!open && search(true)"
         :aria-label="t('common.search')"
         type="text"
-        class="min-w-0 flex-1 px-4 sm:px-5 py-2 text-base sm:text-sm text-slate-700 placeholder:text-slate-400 outline-none"
+        class="min-w-0 flex-1 px-4 sm:px-5 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 outline-none"
         aria-autocomplete="list"
         :aria-expanded="open"
         :aria-controls="listId"
@@ -150,7 +150,7 @@ function label(item: SearchItem) {
         role="combobox"
       />
       <button
-        class="px-4 sm:px-5 bg-[#2F5FB6] text-white hover:brightness-95 rounded-r-full"
+        class="px-4 sm:px-5 bg-[#2F5FB6] text-white hover:brightness-95"
         :aria-label="t('common.search')"
         type="button"
         @click="search()"
@@ -180,7 +180,7 @@ function label(item: SearchItem) {
         </div>
 
         <ul v-show="results.length" :id="listId" role="listbox" :aria-label="t('common.search')"
-          class="max-h-[56vh] overflow-auto py-1">
+          class="max-h-[min(56dvh,27rem)] overflow-auto py-1">
           <li
             v-for="(item,i) in results"
             :key="`${item.Result_Type || 'product'}-${item.Listing_Key || item.id}`"

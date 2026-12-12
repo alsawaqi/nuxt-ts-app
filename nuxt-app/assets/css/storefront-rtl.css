@@ -56,3 +56,29 @@
 :root[dir='rtl'] .rtl-flip-icon {
   transform: scaleX(-1);
 }
+
+@layer base {
+  html {
+    scroll-padding-block-start: 8rem;
+  }
+
+  body {
+    color: #17243a;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :where(button, a, [role='button'], [tabindex]):focus-visible {
+    outline: 3px solid #0b85ab;
+    outline-offset: 2px;
+  }
+
+  :where(h1, h2, h3, h4, p, label, button, a) {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 48rem) {
+    input:not([type='checkbox'], [type='radio']), textarea, select {
+      font-size: 1rem;
+    }
+  }
+}

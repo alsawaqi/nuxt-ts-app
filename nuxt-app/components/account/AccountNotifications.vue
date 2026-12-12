@@ -86,16 +86,16 @@ onMounted(loadNotifications)
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">{{ t('account.notifications') }}</h2>
         <p class="text-xs text-slate-500">{{ t('notifications.subtitle') }}</p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <select
           v-model="readFilter"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          class="min-h-11 flex-auto rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
         >
           <option value="all">{{ t('notifications.all') }}</option>
           <option value="unread">{{ t('notifications.unread') }}</option>
@@ -103,7 +103,7 @@ onMounted(loadNotifications)
         </select>
         <button
           type="button"
-          class="rounded-lg bg-white px-3 py-2 text-sm font-medium ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
+          class="min-h-11 flex-auto rounded-lg bg-white px-3 py-2 text-sm font-medium ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
           :disabled="unreadCount === 0"
           @click="markAllRead"
         >
@@ -113,7 +113,7 @@ onMounted(loadNotifications)
     </div>
 
     <div class="rounded-xl border border-slate-200 bg-white p-4">
-      <div class="flex items-center justify-between text-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span class="font-medium text-slate-700">{{ t('notifications.filtered', { label: filteredLabel }) }}</span>
         <span class="rounded-md bg-cyan-50 px-2 py-1 text-xs font-medium text-cyan-700">{{ t('notifications.unreadCount', { count: unreadCount }) }}</span>
       </div>
@@ -127,18 +127,18 @@ onMounted(loadNotifications)
           v-for="notification in notifications"
           :key="notification.id"
           type="button"
-          class="grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-left transition last:border-b-0 hover:bg-slate-50"
-          :class="notification.read_at ? 'bg-white' : 'bg-cyan-50/50'"
+          class="grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-start transition last:border-b-0 hover:bg-slate-50"
+          :class="notification.read_at ? 'bg-white' : 'bg-blue-50/60'"
           @click="markRead(notification)"
         >
           <div class="flex flex-wrap items-center gap-2">
             <span class="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
               {{ categoryLabel(notification.category) }}
             </span>
-            <span v-if="!notification.read_at" class="rounded-md bg-cyan-600 px-2 py-1 text-xs font-medium text-white">
+            <span v-if="!notification.read_at" class="rounded-md bg-[#2f5fb6] px-2 py-1 text-xs font-medium text-white">
               {{ t('notifications.new') }}
             </span>
-            <span class="ml-auto text-xs text-slate-500">{{ notification.created_at || '' }}</span>
+            <span class="ms-auto text-xs text-slate-500">{{ notification.created_at || '' }}</span>
           </div>
           <div>
             <div class="font-semibold text-slate-900">{{ notification.title }}</div>

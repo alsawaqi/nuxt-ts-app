@@ -171,22 +171,11 @@ const filters = ref({
   q: '',
 })
 
-const showTrackModal = ref(false)
+const trackingDialog = ref<HTMLDialogElement | null>(null)
 const trackingOrder = ref<Order | null>(null)
 
-const SHIPPING_TRACK_STEPS: OrderStatus[] = ['pending', 'packed', 'dispatched', 'shipped', 'delivered']
-const PICKUP_TRACK_STEPS: OrderStatus[] = ['pending', 'packed', 'dispatched', 'ready_for_collection', 'delivered']
-
-const STEP_LABEL: Record<OrderStatus, string> = {
-  pending: 'Order placed',
-  processing: 'Processing',
-  packed: 'Packaging',
-  dispatched: 'Dispatched',
-  shipped: 'In shipment',
-  ready_for_collection: 'Ready for collection',
-  delivered: 'Complete',
-  cancelled: 'Cancelled',
-}
+const SHIPPING_TRACK_STEPS: OrderStatus[] = ['pending', 'processing', 'packed', 'dispatched', 'shipped', 'delivered']
+const PICKUP_TRACK_STEPS: OrderStatus[] = ['pending', 'processing', 'packed', 'dispatched', 'ready_for_collection', 'delivered']
 
 const orderStatusLabel = (status?: OrderStatus | string | null) => {
   const key = String(status || 'pending').toLowerCase()
@@ -204,17 +193,14 @@ const payment = computed(() => detail.value?.payment ?? null)
 const currency = computed(() => detailTotals.value?.currency || payment.value?.currency || 'OMR')
 
 const currentTrackSteps = computed<OrderStatus[]>(() => {
+  if (String(trackingOrder.value?.Status).toLowerCase() === 'cancelled') return ['cancelled']
   const type = String(trackingOrder.value?.Delivery_Type || '').toLowerCase()
   return type === 'pickup' ? PICKUP_TRACK_STEPS : SHIPPING_TRACK_STEPS
 })
 
-const activeStepIndex = computed(() => {
-  if (!trackingOrder.value) return 0
-  const rawKey = String(trackingOrder.value.Status).toLowerCase()
-  const key = (rawKey === 'processing' ? 'dispatched' : rawKey) as OrderStatus
-  const idx = currentTrackSteps.value.indexOf(key)
-  return idx < 0 ? 0 : idx
-})
+const activeStepIndex = computed(() =>
+  currentTrackSteps.value.findIndex(step => step === String(trackingOrder.value?.Status).toLowerCase()),
+)
 
 const openDetails = (id: number) => emit('show-details', id)
 const onRowClick = (id: number) => emit('show-details', id)
@@ -225,11 +211,10 @@ const clearFilters = () => {
 }
 const openTracking = (order: Order) => {
   trackingOrder.value = order
-  showTrackModal.value = true
+  trackingDialog.value?.showModal()
 }
 const closeTracking = () => {
-  showTrackModal.value = false
-  trackingOrder.value = null
+  trackingDialog.value?.close()
 }
 
 const money = (value?: number | string | null, code = 'OMR') => {
@@ -325,7 +310,7 @@ const deliveryLabel = (type?: string | null) => ({
       <button
         v-if="showDetails"
         type="button"
-        class="inline-flex w-max items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+        class="inline-flex max-w-full w-fit items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
         @click="emit('close-details')"
       >
         {{ t('orders.backToOrders') }}
@@ -333,7 +318,7 @@ const deliveryLabel = (type?: string | null) => ({
     </div>
 
     <template v-if="showDetails">
-      <div v-if="detailsLoading" class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+      <div v-if="detailsLoading" class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div class="space-y-3 animate-pulse">
           <div class="h-5 w-1/3 rounded bg-slate-200"></div>
           <div class="grid gap-3 sm:grid-cols-3">
@@ -344,7 +329,7 @@ const deliveryLabel = (type?: string | null) => ({
       </div>
 
       <div v-else-if="detail" class="space-y-4">
-        <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
               <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('orders.order') }}</div>
@@ -368,7 +353,7 @@ const deliveryLabel = (type?: string | null) => ({
             </div>
           </div>
 
-          <div class="mt-4 grid gap-3 md:grid-cols-4">
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <div class="text-xs font-medium text-slate-500">{{ t('orders.payment') }}</div>
               <div class="mt-1 text-sm font-bold text-slate-900">{{ paymentLabel(payment?.method) }}</div>
@@ -401,12 +386,12 @@ const deliveryLabel = (type?: string | null) => ({
         </section>
 
         <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section class="min-w-0 rounded-lg border border-slate-200 bg-white shadow-sm">
+          <section class="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="border-b border-slate-200 px-4 py-3">
               <h3 class="text-sm font-semibold text-slate-900">{{ t('orders.products') }}</h3>
             </div>
 
-            <div class="divide-y divide-slate-100 sm:hidden">
+            <div class="divide-y divide-slate-100 md:hidden lg:block xl:hidden">
               <article v-for="item in detailItems" :key="item.id" class="p-4">
                 <div class="flex items-start gap-3">
                   <div class="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-50 ring-1 ring-slate-200">
@@ -455,15 +440,15 @@ const deliveryLabel = (type?: string | null) => ({
               </div>
             </div>
 
-            <div class="hidden overflow-x-auto sm:block">
-              <table class="min-w-[680px] text-sm">
+            <div class="hidden overflow-x-auto md:block lg:hidden xl:block">
+              <table class="w-full min-w-[680px] text-sm">
                 <thead class="bg-slate-50 text-slate-600">
                   <tr>
-                    <th class="px-4 py-3 text-left font-semibold">{{ t('orders.product') }}</th>
-                    <th class="px-4 py-3 text-right font-semibold">{{ t('orders.qty') }}</th>
-                    <th class="px-4 py-3 text-right font-semibold">{{ t('orders.unit') }}</th>
-                    <th class="px-4 py-3 text-right font-semibold">{{ t('orders.vat') }}</th>
-                    <th class="px-4 py-3 text-right font-semibold">{{ t('orders.subtotal') }}</th>
+                    <th class="px-4 py-3 text-start font-semibold">{{ t('orders.product') }}</th>
+                    <th class="px-4 py-3 text-end font-semibold">{{ t('orders.qty') }}</th>
+                    <th class="px-4 py-3 text-end font-semibold">{{ t('orders.unit') }}</th>
+                    <th class="px-4 py-3 text-end font-semibold">{{ t('orders.vat') }}</th>
+                    <th class="px-4 py-3 text-end font-semibold">{{ t('orders.subtotal') }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -481,8 +466,8 @@ const deliveryLabel = (type?: string | null) => ({
                         </div>
                       </div>
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-700">{{ item.quantity }}</td>
-                    <td class="px-4 py-3 text-right text-slate-700">
+                    <td class="px-4 py-3 text-end text-slate-700">{{ item.quantity }}</td>
+                    <td class="px-4 py-3 text-end text-slate-700">
                       <div>{{ money(item.unit_price, currency) }}</div>
                       <div v-if="item.line_discount_amount" class="text-xs text-slate-400 line-through">
                         {{ money(item.original_unit_price, currency) }}
@@ -491,8 +476,8 @@ const deliveryLabel = (type?: string | null) => ({
                         -{{ money(item.line_discount_amount, currency) }}
                       </div>
                     </td>
-                    <td class="px-4 py-3 text-right text-slate-700">{{ money(item.vat, currency) }}</td>
-                    <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ money(item.subtotal, currency) }}</td>
+                    <td class="px-4 py-3 text-end text-slate-700">{{ money(item.vat, currency) }}</td>
+                    <td class="px-4 py-3 text-end font-semibold text-slate-900">{{ money(item.subtotal, currency) }}</td>
                   </tr>
 
                   <tr v-if="!detailItems.length">
@@ -504,7 +489,7 @@ const deliveryLabel = (type?: string | null) => ({
           </section>
 
           <aside class="min-w-0 space-y-4">
-            <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 class="text-sm font-semibold text-slate-900">{{ t('orders.paymentDetails') }}</h3>
               <dl class="mt-3 space-y-2 text-sm">
                 <div class="flex justify-between gap-3">
@@ -545,7 +530,7 @@ const deliveryLabel = (type?: string | null) => ({
               </dl>
             </section>
 
-            <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 class="text-sm font-semibold text-slate-900">{{ t('orders.deliveryDetails') }}</h3>
 
               <div v-if="deliveryType === 'pickup'" class="mt-3 text-sm text-slate-700">
@@ -579,7 +564,7 @@ const deliveryLabel = (type?: string | null) => ({
               </div>
             </section>
 
-            <section class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+            <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 class="text-sm font-semibold text-slate-900">{{ t('orders.paymentBreakdown') }}</h3>
               <dl class="mt-3 space-y-2 text-sm">
                 <div class="flex justify-between gap-3">
@@ -622,33 +607,33 @@ const deliveryLabel = (type?: string | null) => ({
         </div>
       </div>
 
-      <div v-else class="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+      <div v-else class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
         {{ t('orders.noDetails') }}
       </div>
     </template>
 
     <template v-else>
-      <div class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div class="flex-1">
-            <label class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.searchOrder') }}</label>
-            <input v-model.trim="filters.q" type="text" :placeholder="t('orders.searchPlaceholder')"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <form @submit.prevent="applyFilters" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_10rem_10rem_minmax(0,1fr)_auto]">
+          <div class="min-w-0">
+            <label for="order-q" class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.searchOrder') }}</label>
+            <input id="order-q" v-model.trim="filters.q" type="text" :placeholder="t('orders.searchPlaceholder')"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]" />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.from') }}</label>
-            <input v-model="filters.from" type="date"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <label for="order-from" class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.from') }}</label>
+            <input id="order-from" v-model="filters.from" type="date"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]" />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.to') }}</label>
-            <input v-model="filters.to" type="date"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <label for="order-to" class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.to') }}</label>
+            <input id="order-to" v-model="filters.to" type="date"
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]" />
           </div>
           <div>
-            <label class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.status') }}</label>
-            <select v-model="filters.status"
-              class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cyan-500">
+            <label for="order-status" class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.status') }}</label>
+            <select id="order-status" v-model="filters.status"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]">
               <option value="">{{ t('orders.all') }}</option>
               <option value="pending">{{ t('account.status.pending') }}</option>
               <option value="processing">{{ t('account.status.processing') }}</option>
@@ -660,9 +645,8 @@ const deliveryLabel = (type?: string | null) => ({
               <option value="cancelled">{{ t('account.status.cancelled') }}</option>
             </select>
           </div>
-          <div class="flex gap-2">
-            <button type="button" class="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-cyan-700"
-              @click="applyFilters">
+          <div class="flex gap-2 sm:col-span-2 xl:col-span-1">
+            <button type="submit" class="min-h-11 flex-1 rounded-lg bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#244b91]">
               {{ t('orders.apply') }}
             </button>
             <button type="button" class="rounded-lg bg-white px-4 py-2 text-sm font-semibold ring-1 ring-slate-200 hover:bg-slate-50"
@@ -670,10 +654,10 @@ const deliveryLabel = (type?: string | null) => ({
               {{ t('orders.clear') }}
             </button>
           </div>
-        </div>
+        </form>
       </div>
 
-      <div class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-3">
           <div class="text-sm font-semibold text-slate-700">{{ t('orders.orderHistory') }}</div>
         </div>
@@ -686,34 +670,35 @@ const deliveryLabel = (type?: string | null) => ({
         </div>
 
         <div v-else class="overflow-x-auto">
-          <table class="min-w-full text-sm">
+          <table class="account-records min-w-full text-sm">
             <thead class="bg-slate-50 text-slate-600">
               <tr>
-                <th class="px-4 py-3 text-left font-semibold">{{ t('orders.orderNumber') }}</th>
-                <th class="px-4 py-3 text-left font-semibold">{{ t('orders.date') }}</th>
-                <th class="px-4 py-3 text-left font-semibold">{{ t('orders.status') }}</th>
-                <th class="px-4 py-3 text-left font-semibold">{{ t('orders.delivery') }}</th>
-                <th class="px-4 py-3 text-right font-semibold">{{ t('orders.total') }}</th>
-                <th class="px-4 py-3 text-right font-semibold">{{ t('orders.actions') }}</th>
+                <th scope="col" class="px-4 py-3 text-start font-semibold">{{ t('orders.orderNumber') }}</th>
+                <th scope="col" class="px-4 py-3 text-start font-semibold">{{ t('orders.date') }}</th>
+                <th scope="col" class="px-4 py-3 text-start font-semibold">{{ t('orders.status') }}</th>
+                <th scope="col" class="px-4 py-3 text-start font-semibold">{{ t('orders.delivery') }}</th>
+                <th scope="col" class="px-4 py-3 text-end font-semibold">{{ t('orders.total') }}</th>
+                <th scope="col" class="px-4 py-3 text-end font-semibold">{{ t('orders.actions') }}</th>
               </tr>
             </thead>
 
             <tbody class="divide-y divide-slate-100">
               <tr v-for="order in orders" :key="order.id" class="cursor-pointer transition hover:bg-slate-50"
                 @click="onRowClick(order.id)">
-                <td class="px-4 py-3 font-semibold text-slate-900">{{ order.Transaction_Number }}</td>
-                <td class="px-4 py-3 text-slate-700">{{ formatDate(order.created_at) }}</td>
-                <td class="px-4 py-3">
-                  <span class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ring-1"
+                <td :data-label="t('orders.orderNumber')" class="px-4 py-3 font-semibold text-slate-900">{{ order.Transaction_Number }}</td>
+                <td :data-label="t('orders.date')" class="px-4 py-3 text-slate-700">{{ formatDate(order.created_at) }}</td>
+                <td :data-label="t('orders.status')" class="px-4 py-3">
+                  <button type="button" aria-haspopup="dialog" :title="t('orders.tracking')"
+                      class="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold ring-1 hover:underline"
                     :class="statusChip(order.Status)" @click.stop="openTracking(order)">
                     <span class="h-1.5 w-1.5 rounded-full" :class="statusDot(order.Status)" />
                     {{ orderStatusLabel(order.Status) }}
-                  </span>
+                  </button>
                 </td>
-                <td class="px-4 py-3 text-slate-700">{{ deliveryLabel(order.Delivery_Type) }}</td>
-                <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ money(order.Total_Price, 'OMR') }}</td>
-                <td class="px-4 py-3 text-right">
-                  <button class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-50"
+                <td :data-label="t('orders.delivery')" class="px-4 py-3 text-slate-700">{{ deliveryLabel(order.Delivery_Type) }}</td>
+                <td :data-label="t('orders.total')" class="px-4 py-3 text-end font-semibold text-slate-900">{{ money(order.Total_Price, 'OMR') }}</td>
+                <td :data-label="t('orders.actions')" class="px-4 py-3 text-end">
+                  <button class="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50"
                     @click.stop="openDetails(order.id)">
                     {{ t('orders.viewDetails') }}
                   </button>
@@ -762,20 +747,18 @@ const deliveryLabel = (type?: string | null) => ({
       </div>
     </template>
 
-    <div v-if="showTrackModal" class="fixed inset-0 z-50">
-      <div class="absolute inset-0 bg-black/40" @click="closeTracking"></div>
-
-      <div class="relative mx-auto mt-[8vh] w-[min(900px,95vw)] overflow-hidden rounded-lg bg-white shadow-2xl ring-1 ring-black/5">
-        <div class="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
-          <div>
-            <div class="text-xs uppercase tracking-wide text-white/60">{{ t('orders.tracking') }}</div>
-            <div class="font-semibold">{{ trackingOrder?.Transaction_Number }}</div>
-          </div>
-          <button class="rounded-md bg-white/10 px-3 py-1.5 text-sm hover:bg-white/20" @click="closeTracking">
-            {{ t('common.close') }}
-          </button>
+    <dialog ref="trackingDialog" aria-labelledby="tracking-title"
+      class="m-auto max-h-[90dvh] w-[min(900px,94vw)] max-w-none overflow-y-auto rounded-xl bg-white shadow-2xl backdrop:bg-slate-950/50"
+      @click.self="closeTracking" @close="trackingOrder = null">
+      <div v-if="trackingOrder">
+        <div class="sticky top-0 flex items-center justify-between gap-3 bg-slate-900 px-5 py-3 text-white">
+          <h3 id="tracking-title" class="font-semibold">
+            <span class="block text-xs tracking-wide text-slate-300">{{ t('orders.tracking') }}</span>
+            {{ trackingOrder.Transaction_Number }}
+          </h3>
+          <button type="button" class="min-h-11 shrink-0 rounded-lg bg-white/10 px-3 text-sm hover:bg-white/20"
+            @click="closeTracking">{{ t('common.close') }}</button>
         </div>
-
         <div class="grid gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3 text-sm md:grid-cols-3">
           <div>
             <span class="text-slate-500">{{ t('orders.fulfillment') }}:</span>
@@ -784,7 +767,7 @@ const deliveryLabel = (type?: string | null) => ({
             </span>
           </div>
           <div><span class="text-slate-500">{{ t('orders.status') }}:</span> <span class="font-medium text-slate-800">{{ orderStatusLabel(trackingOrder?.Status) }}</span></div>
-          <div>
+          <div v-if="currentTrackSteps[0] !== 'cancelled'">
             <span class="text-slate-500">{{ trackingOrder?.Delivery_Type === 'pickup' ? t('orders.collection') : t('orders.expected') }}</span>
             <span class="font-medium text-slate-800">
               {{ trackingOrder?.Delivery_Type === 'pickup' ? t('orders.waitReady') : (trackingOrder?.Expected_Date || '-') }}
@@ -792,25 +775,21 @@ const deliveryLabel = (type?: string | null) => ({
           </div>
         </div>
 
-        <div class="px-5 py-8">
-          <ol class="flex items-center">
-            <li v-for="(step, idx) in currentTrackSteps" :key="step" class="flex w-full items-center">
-              <div class="flex w-20 flex-col items-center text-center">
-                <div class="grid h-10 w-10 place-items-center rounded-full text-sm font-bold transition-colors"
-                  :class="idx <= activeStepIndex ? 'bg-cyan-600 text-white' : 'bg-white text-slate-400 ring-1 ring-slate-300'">
-                  {{ idx + 1 }}
-                </div>
-                <div class="mt-2 text-[11px] font-medium leading-tight"
-                  :class="idx <= activeStepIndex ? 'text-slate-900' : 'text-slate-500'">
-                  {{ stepLabel(step) }}
-                </div>
-              </div>
-              <div v-if="idx < currentTrackSteps.length - 1" class="mx-2 h-0.5 flex-1 rounded-full"
-                :class="idx < activeStepIndex ? 'bg-cyan-500' : 'bg-slate-200'"></div>
-            </li>
-          </ol>
-        </div>
+        <ol class="grid gap-3 p-5 md:flex md:items-start md:justify-between">
+          <li v-for="(step, idx) in currentTrackSteps" :key="step"
+            :aria-current="idx === activeStepIndex ? 'step' : undefined"
+            class="flex flex-1 items-center gap-3 md:flex-col md:text-center">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold"
+              :class="step === 'cancelled' ? 'bg-rose-100 text-rose-800' : idx <= activeStepIndex
+                ? 'bg-[#2f5fb6] text-white' : 'bg-slate-100 text-slate-600'">
+              {{ idx + 1 }}
+            </span>
+            <span class="text-sm" :class="idx === activeStepIndex ? 'font-bold text-slate-900' : 'text-slate-600'">
+              {{ stepLabel(step) }}
+            </span>
+          </li>
+        </ol>
       </div>
-    </div>
+    </dialog>
   </div>
 </template>

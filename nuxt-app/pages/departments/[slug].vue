@@ -4,7 +4,7 @@ definePageMeta({
   alias: ['/ar/departments/:slug'],
 })
 
-import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, watch, onBeforeUnmount, computed } from 'vue'
 import { activeDescendantState } from '~/utils/accessibility.js'
 import { filterAndSortProducts } from '~/utils/discovery.js'
 import { formatRatingSummary, starStates } from '~/utils/productEngagement.js'
@@ -13,7 +13,14 @@ const { $axios, $r2Url } = useNuxtApp()
 const config = useRuntimeConfig()
 const { t, isArabic, locale, localePath, categoryName, categoryText, productName } = useStorefrontLocale()
 
-const showFilters = ref(false);
+const showFilters = ref(false)
+const filtersToggle = ref<HTMLButtonElement | null>(null)
+
+function closeFilters() {
+  if (!showFilters.value || !filtersToggle.value?.offsetWidth) return
+  showFilters.value = false
+  filtersToggle.value.focus()
+}
 const route = useRoute();
 const slug = computed(() => String(route.params.slug || ''))
 
@@ -314,11 +321,14 @@ const syncPriceBounds = (range?: { min?: number | string | null; max?: number | 
   else releaseSync()
 }
 
+// Invalidate older responses immediately, including during the debounce interval.
+let filterRevision = 0
 const queueProductsFetch = () => {
+  const revision = ++filterRevision
   if (productsTimer) clearTimeout(productsTimer)
   productsTimer = setTimeout(() => {
     productsTimer = null
-    getProducts()
+    void getProducts(revision)
   }, 250)
 }
 
@@ -369,7 +379,7 @@ const applyDepartmentData = (payload: any) => {
   isloadingsubsubdepartments.value = false
 }
 
-const getProducts = async (fatal = false) => {
+const getProducts = async (revision: number) => {
   isloadingproducts.value = true
   productsError.value = ''
   try {
@@ -386,16 +396,14 @@ const getProducts = async (fatal = false) => {
       },
     })
 
+    if (revision !== filterRevision) return
     headers.value = data.headers ?? []
     rows.value = data.products ?? []
     syncPriceBounds(data.price_range)
-  } catch (error: any) {
-    productsError.value = t('listing.productsError')
-    if (fatal) {
-      throw categoryPageError(error)
-    }
+  } catch {
+    if (revision === filterRevision) productsError.value = t('listing.productsError')
   } finally {
-    isloadingproducts.value = false
+    if (revision === filterRevision) isloadingproducts.value = false
   }
 }
 
@@ -412,14 +420,11 @@ watch([priceMin, priceMax], () => {
   queueProductsFetch()
 })
 
-// Lock scroll when mobile drawer open
-watch(showFilters, (val) => {
-  if (import.meta.client) document.body.style.overflow = val ? 'hidden' : ''
-})
-
 let categoryRouteLoading = false
 
 const resetCategoryPage = () => {
+  filterRevision++
+  productsError.value = ''
   if (productsTimer) {
     clearTimeout(productsTimer)
     productsTimer = null
@@ -477,383 +482,231 @@ watch(categoryData, (data) => {
 watch(categoryError, (error) => { if (error) showError(error) })
 
 onBeforeUnmount(() => {
+  filterRevision++
   if (productsTimer) clearTimeout(productsTimer)
-  if (import.meta.client) document.body.style.overflow = ''
 })
 </script>
 
 <template>
+  <main class="mx-auto max-w-7xl px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-7">
+    <nav :aria-label="isArabic ? 'مسار التنقل' : 'Breadcrumb'" class="mb-4">
+      <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+        <li>
+          <NuxtLink :to="localePath('/')" class="text-start hover:text-[#2f5fb6]">{{ t('common.home') }}</NuxtLink>
+        </li>
+        <li aria-hidden="true" class="text-slate-400">/</li>
 
-
-
-
-
-  <section class="bg-white py-6 px-4 max-w-screen-xl mx-auto">
-    <div class="flex flex-col md:flex-row gap-6">
-
-      <!-- Mobile Drawer Overlay -->
-      <div v-if="showFilters" @click="showFilters = false" class="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden">
-      </div>
-
-
-      <!-- Mobile Filter Toggle Button -->
-      <div class="md:hidden px-4 mb-4">
-        <button
-          type="button"
-          @click="showFilters = true"
-          class="bg-gray-900 text-white px-4 py-2 rounded font-semibold shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2"
-          :aria-label="t('listing.openFilters')"
-          :aria-expanded="showFilters ? 'true' : 'false'"
-          aria-controls="mobile-product-filters"
-        >
-          ☰ {{ t('listing.filter') }}
-        </button>
-      </div>
-
-      <!-- Mobile Filter Drawer -->
-      <div
-        id="mobile-product-filters"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="t('listing.filters')"
-        class="fixed top-0 w-72 h-full bg-white shadow-lg z-50 transition-transform duration-300 transform md:hidden"
-        :class="[
-          isArabic ? 'right-0' : 'left-0',
-          showFilters ? 'translate-x-0' : (isArabic ? 'translate-x-full' : '-translate-x-full')
-        ]">
-        <div class="flex justify-between items-center p-4 border-b">
-          <h3 class="font-bold text-lg">{{ t('listing.filters') }}</h3>
-          <button
-            type="button"
-            @click="showFilters = false"
-            :aria-label="t('listing.closeFilters')"
-            class="text-gray-700 border border-gray-300 px-2 py-1 rounded hover:bg-gray-100">
-            {{ t('common.close') }}
+        <li v-if="parentDeptId">
+          <button @click="goDept" class="text-start hover:text-[#2f5fb6]">
+            {{ parentDeptName || t('common.department') }}
           </button>
-        </div>
+        </li>
+        <li v-if="parentDeptId" aria-hidden="true" class="text-slate-400">/</li>
 
-        <div class="p-4 space-y-6 overflow-y-auto" aria-live="polite">
-          <div v-if="isloadingsubsubdepartments" role="status" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-            {{ t('listing.loadingFilters') }}
+        <li v-if="parentSubId">
+          <button @click="goSub" class="text-start hover:text-[#2f5fb6]">
+            {{ parentSubName || t('common.category') }}
+          </button>
+        </li>
+        <li v-if="parentSubId" aria-hidden="true" class="text-slate-400">/</li>
+
+        <li class="text-slate-900 font-semibold">
+          <button @click="goSubSubList" class="text-start hover:text-[#2f5fb6]">
+            {{ categoryName(subsubdepartment) || t('common.products') }}
+          </button>
+        </li>
+      </ol>
+    </nav>
+
+    <div class="mb-5 flex items-center gap-4">
+      <StorefrontImage v-if="subsubdepartment?.Image_Path" :src="subsubdepartment.Image_Path"
+        :width="144" :height="144" sizes="72px" alt="" loading="eager"
+        class="h-16 w-16 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-2 sm:h-18 sm:w-18" />
+      <div>
+        <h1 class="text-2xl font-bold leading-tight sm:text-3xl">{{ categoryName(subsubdepartment) }}</h1>
+        <p v-if="categoryText(subsubdepartment)" class="mt-1 text-sm leading-6 text-slate-600">{{ categoryText(subsubdepartment) }}</p>
+      </div>
+    </div>
+
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6">
+      <div class="min-w-0 scroll-mt-36 lg:sticky lg:top-32" @keydown.esc="closeFilters">
+        <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
+          class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
+          :aria-label="showFilters ? t('listing.closeFilters') : t('listing.openFilters')"
+          :aria-expanded="showFilters" aria-controls="product-filters">
+          <span class="flex items-center gap-2">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v6l-4 2v-8z" />
+            </svg>
+            {{ t('listing.filters') }}
+          </span>
+          <span>{{ showFilters ? t('common.close') : '+' }}</span>
+        </button>
+        <aside id="product-filters" :aria-label="t('listing.filters')" :class="{ hidden: !showFilters }"
+          class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:block">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
+            <h2 class="font-bold">{{ t('listing.filters') }}</h2>
+            <button type="button" @click="clearAllFilters" class="min-h-10 text-sm font-medium text-[#2f5fb6] hover:underline">
+              {{ t('common.clearAll') }}
+            </button>
           </div>
-          <div v-else-if="filtersError" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {{ filtersError }}
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-semibold text-slate-900">{{ t('listing.priceRange') }}</h3>
-                <p class="mt-0.5 text-xs text-slate-500">{{ selectedPriceLabel }} {{ t('common.omr') }}</p>
-              </div>
-              <button
-                v-if="priceFilterActive"
-                type="button"
-                class="text-xs font-semibold text-teal-700 hover:text-teal-900"
-                :aria-label="t('listing.clearFilter', { name: t('listing.priceRange') })"
-                @click="clearPriceFilter"
-              >
-                {{ t('common.reset') }}
-              </button>
+          <div class="max-h-[55dvh] overflow-auto overscroll-contain p-3 lg:max-h-[max(12rem,calc(100dvh-13rem))]">
+            <div v-if="isloadingsubsubdepartments" role="status" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              {{ t('listing.loadingFilters') }}
             </div>
-
-            <div v-if="hasPriceBounds" class="mt-4">
-              <div class="relative h-8">
-                <input
-                  v-model.number="priceMin"
-                  type="range"
-                  :min="priceBounds.min"
-                  :max="priceBounds.max"
-                  :step="priceStep"
-                  class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
-                  :aria-label="t('listing.minimumPrice')"
-                  @input="markPriceActive"
-                />
-                <input
-                  v-model.number="priceMax"
-                  type="range"
-                  :min="priceBounds.min"
-                  :max="priceBounds.max"
-                  :step="priceStep"
-                  class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
-                  :aria-label="t('listing.maximumPrice')"
-                  @input="markPriceActive"
-                />
+            <div v-else-if="filtersError" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {{ filtersError }}
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">{{ t('listing.priceRange') }}</h3>
+                  <p class="mt-0.5 text-xs text-slate-500">{{ selectedPriceLabel }} {{ t('common.omr') }}</p>
+                </div>
+                <button
+                  v-if="priceFilterActive"
+                  type="button"
+                  class="text-xs font-semibold text-[#2f5fb6] hover:underline"
+                  :aria-label="t('listing.clearFilter', { name: t('listing.priceRange') })"
+                  @click="clearPriceFilter"
+                >
+                  {{ t('common.reset') }}
+                </button>
               </div>
-              <div class="mt-3 grid grid-cols-2 gap-2">
-                <label class="text-xs font-medium text-slate-600">
-                  {{ t('listing.min') }}
+
+              <div v-if="hasPriceBounds" class="mt-4">
+                <div class="relative h-8">
                   <input
                     v-model.number="priceMin"
-                    type="number"
+                    type="range"
                     :min="priceBounds.min"
                     :max="priceBounds.max"
                     :step="priceStep"
-                    class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+                    class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
+                    :aria-label="t('listing.minimumPrice')"
                     @input="markPriceActive"
                   />
-                </label>
-                <label class="text-xs font-medium text-slate-600">
-                  {{ t('listing.max') }}
                   <input
                     v-model.number="priceMax"
-                    type="number"
+                    type="range"
                     :min="priceBounds.min"
                     :max="priceBounds.max"
                     :step="priceStep"
-                    class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+                    class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
+                    :aria-label="t('listing.maximumPrice')"
                     @input="markPriceActive"
                   />
-                </label>
-              </div>
-            </div>
-
-            <p v-else class="mt-3 text-xs text-slate-500">{{ t('listing.priceUnavailable') }}</p>
-          </div>
-
-          <fieldset v-for="category in filters" :key="category.id" class="space-y-2">
-            <legend class="font-semibold">{{ category.name }}</legend>
-            <label v-for="opt in category.values" :key="opt.id" class="flex items-center gap-2">
-              <input type="checkbox" class="mr-1 h-4 w-4 text-blue-600 border-gray-300 rounded" :value="opt.id"
-                v-model="selectedFilters[category.id]" />
-              <span>{{ opt.value }}</span>
-            </label>
-          </fieldset>
-        </div>
-      </div>
-
-      <!-- Sidebar Filters -->
-      <!-- Sidebar Filters -->
-      <aside class="hidden md:block w-full md:w-1/4">
-        <div class="sticky top-6">
-          <div class="bg-white/90 backdrop-blur rounded-xl border border-gray-200 shadow-lg">
-            <!-- Header -->
-            <div class="px-5 py-4 flex items-center justify-between border-b border-gray-200">
-              <h2 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
-                <i class="fas fa-filter text-teal-600"></i>
-                {{ t('listing.filters') }}
-              </h2>
-              <button type="button" @click="clearAllFilters"
-                :aria-label="t('common.clearAll')"
-                class="text-xs font-medium text-teal-700 hover:text-teal-900 hover:underline">
-                {{ t('common.clearAll') }}
-              </button>
-            </div>
-
-            <!-- Body (scrolls if tall) -->
-            <div class="max-h-[70vh] overflow-auto px-2 py-3">
-              <div class="mx-2 mb-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 class="text-sm font-semibold text-gray-800">{{ t('listing.priceRange') }}</h3>
-                    <p class="mt-1 text-xs text-gray-500">{{ selectedPriceLabel }} {{ t('common.omr') }}</p>
-                  </div>
-	                  <button
-	                    v-if="priceFilterActive"
-	                    type="button"
-	                    class="text-[11px] font-medium text-teal-700 hover:text-teal-900"
-	                    :aria-label="t('listing.clearFilter', { name: t('listing.priceRange') })"
-	                    @click="clearPriceFilter"
-	                  >
-                    {{ t('common.reset') }}
-                  </button>
                 </div>
-
-                <div v-if="hasPriceBounds" class="mt-4">
-                  <div class="relative h-8">
+                <div class="mt-3 grid grid-cols-2 gap-2">
+                  <label class="text-xs font-medium text-slate-600">
+                    {{ t('listing.min') }}
                     <input
                       v-model.number="priceMin"
-                      type="range"
+                      type="number"
                       :min="priceBounds.min"
                       :max="priceBounds.max"
                       :step="priceStep"
-                      class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
-                      :aria-label="t('listing.minimumPrice')"
+                      class="mt-1 min-h-11 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-teal-500 lg:text-sm focus:outline-none focus:ring-2 focus:ring-teal-100"
                       @input="markPriceActive"
                     />
+                  </label>
+                  <label class="text-xs font-medium text-slate-600">
+                    {{ t('listing.max') }}
                     <input
                       v-model.number="priceMax"
-                      type="range"
+                      type="number"
                       :min="priceBounds.min"
                       :max="priceBounds.max"
                       :step="priceStep"
-                      class="price-range-input absolute inset-x-0 top-1/2 w-full -translate-y-1/2"
-                      :aria-label="t('listing.maximumPrice')"
+                      class="mt-1 min-h-11 min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-teal-500 lg:text-sm focus:outline-none focus:ring-2 focus:ring-teal-100"
                       @input="markPriceActive"
                     />
-                  </div>
-
-                  <div class="mt-3 grid grid-cols-2 gap-2">
-                    <label class="text-[11px] font-medium text-gray-600">
-                      {{ t('listing.min') }}
-                      <input
-                        v-model.number="priceMin"
-                        type="number"
-                        :min="priceBounds.min"
-                        :max="priceBounds.max"
-                        :step="priceStep"
-                        class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
-                        @input="markPriceActive"
-                      />
-                    </label>
-                    <label class="text-[11px] font-medium text-gray-600">
-                      {{ t('listing.max') }}
-                      <input
-                        v-model.number="priceMax"
-                        type="number"
-                        :min="priceBounds.min"
-                        :max="priceBounds.max"
-                        :step="priceStep"
-                        class="mt-1 w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
-                        @input="markPriceActive"
-                      />
-                    </label>
-                  </div>
+                  </label>
                 </div>
-
-                <p v-else class="mt-3 text-xs text-gray-500">{{ t('listing.priceUnavailable') }}</p>
               </div>
 
-              <ul class="space-y-3">
-                <!-- Category -->
-                <li v-for="category in filters" :key="category.id" class="rounded-lg border border-gray-200 bg-gray-50">
-                  <!-- Category header / accordion toggle -->
-                  <div class="flex items-center justify-between gap-2 px-4 py-3">
-                  <button
-                    type="button"
-                    :id="filterHeadingId(category.id)"
-                    v-bind="activeDescendantState(isOpen(category.id), filterOptionsId(category.id))"
-                    @click="toggleCat(category.id)"
-                    class="flex flex-1 items-center justify-between gap-2 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
-                    <div class="flex items-center gap-2 text-gray-800">
-                      <span class="text-sm font-semibold">{{ category.name }}</span>
-                      <span v-if="(selectedFilters[category.id] ?? []).length"
-                        class="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-700">
-                        {{ filterSelectedLabel(category.id) }}
-                      </span>
-                    </div>
-
-	                    <svg aria-hidden="true" class="h-4 w-4 text-gray-500 transition-transform"
-	                        :class="isOpen(category.id) ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd"
-                          d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
-                          clip-rule="evenodd" />
-                      </svg>
-                  </button>
-                  <button
-                    type="button"
-                    @click="clearCategory(category.id)"
-                    class="rounded px-2 py-1 text-[11px] text-slate-600 hover:bg-white hover:text-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
-                    :aria-label="t('listing.clearFilter', { name: category.name })"
-                  >
-                    {{ t('common.reset') }}
-                  </button>
+              <p v-else class="mt-3 text-xs text-slate-500">{{ t('listing.priceUnavailable') }}</p>
+            </div>
+            <ul class="mt-2 divide-y divide-slate-200">
+              <!-- Category -->
+              <li v-for="category in filters" :key="category.id" class="py-1">
+                <!-- Category header / accordion toggle -->
+                <div class="flex items-center justify-between gap-2 px-1">
+                <button
+                  type="button"
+                  :id="filterHeadingId(category.id)"
+                  v-bind="activeDescendantState(isOpen(category.id), filterOptionsId(category.id))"
+                  @click="toggleCat(category.id)"
+                  class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-start focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2">
+                  <div class="flex min-w-0 flex-wrap items-center gap-2 text-slate-900">
+                    <span class="text-sm font-semibold">{{ category.name }}</span>
+                    <span v-if="(selectedFilters[category.id] ?? []).length"
+                      class="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-700">
+                      {{ filterSelectedLabel(category.id) }}
+                    </span>
                   </div>
 
-                  <!-- Options -->
-                  <transition name="fade">
-                    <div
-                      v-show="isOpen(category.id)"
-                      :id="filterOptionsId(category.id)"
-                      role="group"
-                      :aria-labelledby="filterHeadingId(category.id)"
-                      class="px-4 pb-3">
-                      <div class="max-h-48 overflow-auto pr-1 space-y-1.5">
-                        <label v-for="opt in category.values" :key="opt.id" :title="opt.value"
-                          class="flex items-center gap-2 text-[13px] text-gray-700 hover:text-teal-700">
-                          <input type="checkbox"
-                            class="h-4 w-4 rounded-sm border-gray-300 accent-teal-600 focus:ring-2 focus:ring-teal-400"
-                            :value="opt.id" v-model="selectedFilters[category.id]" />
-                          <span class="truncate">{{ opt.value }}</span>
-                        </label>
-                      </div>
+                  <svg aria-hidden="true" class="h-4 w-4 text-gray-500 transition-transform"
+                      :class="isOpen(category.id) ? 'rotate-180' : ''" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd"
+                        d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"
+                        clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <button
+                  type="button"
+                  @click="clearCategory(category.id)"
+                  v-if="selectedFilters[category.id]?.length"
+                  class="min-h-10 rounded px-2 py-1 text-xs text-slate-600 hover:bg-white hover:text-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                  :aria-label="t('listing.clearFilter', { name: category.name })"
+                >
+                  {{ t('common.reset') }}
+                </button>
+                </div>
+
+                <!-- Options -->
+                <transition name="fade">
+                  <div
+                    v-show="isOpen(category.id)"
+                    :id="filterOptionsId(category.id)"
+                    role="group"
+                    :aria-labelledby="filterHeadingId(category.id)"
+                    class="px-1 pb-2">
+                    <div class="space-y-1">
+                      <label v-for="opt in category.values" :key="opt.id" :title="opt.value"
+                        class="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-[#2f5fb6]">
+                        <input type="checkbox"
+                          class="size-4 shrink-0 rounded-sm border-slate-300 accent-[#2f5fb6] focus:ring-2 focus:ring-teal-400"
+                          :value="opt.id" v-model="selectedFilters[category.id]" />
+                        <span>{{ opt.value }}</span>
+                      </label>
                     </div>
-                  </transition>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-
-
-
-      <!-- Main Content -->
-      <main class="w-full md:w-3/4 space-y-6">
-        <!-- Title -->
-        <div>
-          <h1 class="text-2xl font-bold mb-2">
-            {{ categoryName(subsubdepartment) }}
-          </h1>
-          <p class="text-sm text-gray-700">
-            {{ categoryText(subsubdepartment) }}
-
-
-          </p>
-        </div>
-
-
-        <nav aria-label="Breadcrumb" class="mb-4">
-          <ol class="flex items-center gap-2 text-sm text-slate-600">
-            <li>
-              <NuxtLink to="/" class="hover:text-emerald-700">{{ t('common.home') }}</NuxtLink>
-            </li>
-            <li class="text-slate-400">›</li>
-
-            <li v-if="parentDeptId">
-              <button @click="goDept" class="hover:text-emerald-700">
-                {{ parentDeptName || t('common.department') }}
-              </button>
-            </li>
-            <li v-if="parentDeptId" class="text-slate-400">›</li>
-
-            <li v-if="parentSubId">
-              <button @click="goSub" class="hover:text-emerald-700">
-                {{ parentSubName || t('common.category') }}
-              </button>
-            </li>
-            <li v-if="parentSubId" class="text-slate-400">›</li>
-
-            <!-- Current sub-sub: label only (or make it a button to go to list) -->
-            <li class="text-slate-900 font-semibold">
-              <button @click="goSubSubList" class="hover:text-emerald-700">
-                {{ categoryName(subsubdepartment) || t('common.products') }}
-              </button>
-              <!-- If you prefer non-clickable current crumb, replace the <button> with a <span>. -->
-            </li>
-          </ol>
-        </nav>
-
-
-        <!-- Product Types -->
-        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-
-          <div class="border rounded p-4 flex flex-col items-center text-center">
-
-
-            <StorefrontImage sizes="64px" :width="128" :height="128" loading="eager" :src="`${$r2Url}/` + subsubdepartment?.Image_Path" alt="Insulated" class="h-16 mb-2" />
+                  </div>
+                </transition>
+              </li>
+            </ul>
 
           </div>
-
-        </div>
-
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div class="grid grid-cols-1 lg:grid-cols-[1fr_180px_auto_auto] gap-3 lg:items-end">
-            <label class="block">
+        </aside>
+      </div>
+      <div class="min-w-0 space-y-4">
+        <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+          <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_180px_auto_auto]">
+            <label class="col-span-2 min-w-0 sm:col-span-1">
               <span class="text-xs font-medium text-slate-600">{{ t('listing.searchWithin') }}</span>
               <input
                 v-model.trim="searchTerm"
                 type="search"
-                class="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+                class="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-teal-500 lg:text-sm focus:outline-none focus:ring-2 focus:ring-teal-100"
                 :placeholder="t('listing.searchWithinPlaceholder')"
               />
             </label>
 
-            <label class="block">
+            <label class="col-span-2 min-w-0 sm:col-span-1">
               <span class="text-xs font-medium text-slate-600">{{ t('listing.sortBy') }}</span>
               <select
                 v-model="sortOption"
-                class="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+                class="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base focus:border-teal-500 lg:text-sm focus:outline-none focus:ring-2 focus:ring-teal-100"
               >
                 <option value="relevance">{{ t('listing.sort.relevance') }}</option>
                 <option value="price_asc">{{ t('listing.sort.priceAsc') }}</option>
@@ -863,26 +716,23 @@ onBeforeUnmount(() => {
               </select>
             </label>
 
-            <label class="flex h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm text-slate-700">
-              <input v-model="inStockOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-teal-600" />
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm text-slate-700">
+              <input v-model="inStockOnly" type="checkbox" class="size-4 shrink-0 rounded border-slate-300 accent-[#2f5fb6]" />
               {{ t('listing.inStockOnly') }}
             </label>
 
-            <label class="flex h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm text-slate-700">
-              <input v-model="onSaleOnly" type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-teal-600" />
+            <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm text-slate-700">
+              <input v-model="onSaleOnly" type="checkbox" class="size-4 shrink-0 rounded border-slate-300 accent-[#2f5fb6]" />
               {{ t('listing.onSaleOnly') }}
             </label>
           </div>
-          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>{{ t('listing.showingProducts', { shown: visibleRows.length, total: rows.length }) }}</span>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <span role="status">{{ t('listing.showingProducts', { shown: visibleRows.length, total: rows.length }) }}</span>
             <span v-if="discoveryActiveCount">{{ t('listing.discoveryActive', { count: discoveryActiveCount }) }}</span>
           </div>
         </div>
 
-
-        <!-- Table -->
-        <div class="overflow-hidden rounded-xl border border-gray-200 shadow-sm" aria-live="polite">
-
+        <div aria-live="polite">
           <div v-if="isloadingproducts" role="status" class="px-5 py-10 text-center text-slate-600">
             {{ t('listing.loadingProducts') }}
           </div>
@@ -891,42 +741,18 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-else-if="subsubdepartment?.View_Options === true && visibleRows.length"
-            class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
             <article v-for="row in visibleRows" :key="row.listing_key || row.id" @click="goProduct(row.slug, row.vendor_offer_id)" @keydown.enter="goProduct(row.slug, row.vendor_offer_id)" @keydown.space.prevent="goProduct(row.slug, row.vendor_offer_id)"
               role="link" tabindex="0" :aria-label="t('listing.viewProduct', { name: productName(row) })"
-              class="group relative rounded-2xl overflow-hidden bg-white shadow-sm ring-1 ring-slate-200 hover:shadow-lg hover:-translate-y-[2px] transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50">
-              <!-- top image -->
-              <div class="aspect-[4/3] overflow-hidden bg-slate-50">
-                <StorefrontImage sizes="80px" :width="160" :height="160" :src="row.image?.Image_Path" :alt="productName(row)"
-                  class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  loading="lazy" />
-
-
+              class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#2f5fb6]">
+              <div class="aspect-[4/3] overflow-hidden border-b border-slate-100 p-3">
+                <StorefrontImage sizes="xs:90vw sm:45vw md:32vw lg:35vw xl:300px" :width="600" :height="450"
+                  :src="row.image?.Image_Path" :alt="productName(row)" class="h-full w-full object-contain" loading="lazy" />
               </div>
-
-              <!-- content -->
-              <div class="p-4">
-                <div class="flex items-start justify-between gap-3">
-                  <h3 class="text-[15px] font-semibold text-slate-900 line-clamp-2">
-                    {{ productName(row) }}
-                    <span class="block text-xs font-normal text-slate-500">{{ row.seller_name || 'ISC' }}</span>
-                  </h3>
-                  <div class="text-right shrink-0">
-                    <div
-                      class="text-[13px] font-semibold px-2 py-1 rounded-md bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-sm">
-                      {{ Number(row.final_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}
-                    </div>
-                    <div v-if="row.has_discount" class="mt-1 text-[11px] text-slate-400 line-through">
-                      {{ Number(row.original_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}
-                    </div>
-                  </div>
-                </div>
-
-                <div v-if="row.has_discount" class="mt-3 inline-flex rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                  {{ t('listing.saveAmount', { amount: Number(row.discount_amount || 0).toFixed(3) }) }}
-                </div>
-
-                <div class="mt-3 flex items-center gap-2 text-xs text-slate-600" :aria-label="formatRatingSummary(row.review_summary).label">
+              <div class="flex-1 p-4">
+                <p class="text-xs font-medium text-slate-500">{{ row.seller_name || 'ISC' }}</p>
+                <h2 class="mt-1 font-semibold leading-snug text-slate-900">{{ productName(row) }}</h2>
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600" :aria-label="formatRatingSummary(row.review_summary).label">
                   <span class="flex text-amber-500" aria-hidden="true">
                     <span
                       v-for="(state, starIndex) in starStates(row.review_summary?.average_rating)"
@@ -937,31 +763,27 @@ onBeforeUnmount(() => {
                   <span>{{ formatRatingSummary(row.review_summary).average }}</span>
                   <span>({{ formatRatingSummary(row.review_summary).count }})</span>
                 </div>
-
-                <!-- spec chips -->
-                <div class="mt-3 flex flex-wrap gap-2">
-
-                </div>
               </div>
-
-              <!-- bottom bar -->
               <div class="px-4 pb-4">
-                <div class="flex items-center justify-between text-[12px] text-slate-500">
-                  <span class="inline-flex items-center gap-1">
-                    <span class="i-heroicons-arrow-top-right-on-square-20-solid"></span>
-                    {{ t('listing.viewDetails') }}
+                <div class="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                  <span class="text-lg font-bold text-[#2f5fb6]">
+                    {{ Number(row.final_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}
                   </span>
-	                  <svg aria-hidden="true" class="h-4 w-4 text-slate-400 group-hover:text-cyan-500 transition-colors" viewBox="0 0 20 20"
-	                    fill="currentColor">
+                  <s v-if="row.has_discount" class="text-xs text-slate-500">
+                    {{ Number(row.original_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}
+                  </s>
+                </div>
+                <div v-if="row.has_discount" class="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                  {{ t('listing.saveAmount', { amount: Number(row.discount_amount || 0).toFixed(3) }) }}
+                </div>
+                <div class="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm font-medium text-[#2f5fb6]">
+                  <span>{{ t('listing.viewDetails') }}</span>
+                  <svg aria-hidden="true" class="h-4 w-4 rtl:rotate-180" viewBox="0 0 20 20"
+                    fill="currentColor">
                     <path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1
                   1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" />
                   </svg>
                 </div>
-              </div>
-
-              <!-- subtle gradient border on top -->
-              <div
-                class="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-cyan-500/80 via-sky-500/80 to-blue-600/80">
               </div>
             </article>
           </div>
@@ -970,49 +792,40 @@ onBeforeUnmount(() => {
             {{ t('listing.noProducts') }}
           </div>
 
-          <div class="overflow-auto rounded-xl border border-slate-200 shadow-sm" v-else>
-            <table class="min-w-full table-fixed text-sm bg-white" :aria-label="t('common.products')">
-              <!-- Control widths: Name grows; specs get a min width; Price fixed -->
-              <colgroup>
-                <col class="w-[32%]" />
-                <!-- one col per dynamic header -->
-                <col v-for="h in headers" :key="`col-${h.id}`" class="min-w-[140px]" />
-                <col class="w-[120px]" />
-              </colgroup>
-
-              <thead class="sticky top-0 z-10">
-                <tr
-                  class="bg-gradient-to-r from-cyan-600 to-blue-700 text-white text-xs uppercase tracking-wide shadow-sm">
-	                  <th scope="col" class="px-5 py-3 text-left font-semibold">{{ t('listing.name') }}</th>
-	                  <th scope="col" v-for="h in headers" :key="h.id" class="px-5 py-3 text-left font-semibold">
-	                    {{ h.name }}
-	                  </th>
-	                  <th scope="col" class="px-5 py-3 text-right font-semibold">{{ t('listing.price') }}</th>
+          <div v-else tabindex="0" role="region" :aria-label="t('common.products')"
+            class="overflow-x-auto rounded-xl border border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-[#2f5fb6]">
+            <table class="w-full text-sm" :aria-label="t('common.products')">
+              <thead class="bg-slate-900 text-white">
+                <tr>
+                  <th scope="col" class="min-w-40 px-4 py-3 text-start font-semibold">{{ t('listing.name') }}</th>
+                  <th scope="col" v-for="h in headers" :key="h.id" class="min-w-28 px-4 py-3 text-start font-semibold">
+                    {{ h.name }}
+                  </th>
+                  <th scope="col" class="px-4 py-3 text-end font-semibold">{{ t('listing.price') }}</th>
                 </tr>
               </thead>
-
               <tbody class="divide-y divide-slate-100 text-[13px]">
-	                <tr v-for="row in visibleRows" :key="row.listing_key || row.id" @click="goProduct(row.slug, row.vendor_offer_id)" @keydown.enter="goProduct(row.slug, row.vendor_offer_id)" @keydown.space.prevent="goProduct(row.slug, row.vendor_offer_id)"
-	                  role="row" tabindex="0" :aria-label="t('listing.viewProduct', { name: productName(row) })"
-	                  class="group cursor-pointer odd:bg-white even:bg-slate-50 hover:bg-cyan-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40">
+                <tr v-for="row in visibleRows" :key="row.listing_key || row.id" @click="goProduct(row.slug, row.vendor_offer_id)" @keydown.enter="goProduct(row.slug, row.vendor_offer_id)" @keydown.space.prevent="goProduct(row.slug, row.vendor_offer_id)"
+                  role="row" tabindex="0" :aria-label="t('listing.viewProduct', { name: productName(row) })"
+                  class="group cursor-pointer odd:bg-white even:bg-slate-50 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f5fb6]">
                   <!-- Name -->
-	                  <td class="px-5 py-3 font-medium text-slate-900 whitespace-nowrap truncate" :title="productName(row)">
-	                    <div>{{ productName(row) }}</div><div class="text-xs text-slate-500">{{ row.seller_name || 'ISC' }}</div>
-	                    <div class="mt-1 flex items-center gap-1 text-xs text-slate-500" :aria-label="formatRatingSummary(row.review_summary).label">
-	                      <span class="text-amber-500" aria-hidden="true">★</span>
-	                      <span>{{ formatRatingSummary(row.review_summary).average }}</span>
-	                      <span>({{ formatRatingSummary(row.review_summary).count }})</span>
-	                    </div>
-	                  </td>
+                  <td class="px-4 py-3 font-medium text-slate-900" :title="productName(row)">
+                    <div>{{ productName(row) }}</div><div class="text-xs text-slate-500">{{ row.seller_name || 'ISC' }}</div>
+                    <div class="mt-1 flex items-center gap-1 text-xs text-slate-500" :aria-label="formatRatingSummary(row.review_summary).label">
+                      <span class="text-amber-500" aria-hidden="true">★</span>
+                      <span>{{ formatRatingSummary(row.review_summary).average }}</span>
+                      <span>({{ formatRatingSummary(row.review_summary).count }})</span>
+                    </div>
+                  </td>
 
                   <!-- Dynamic specs -->
                   <td v-for="h in headers" :key="`${row.listing_key || row.id}:${h.id}`"
-                    class="px-5 py-3 text-slate-700 whitespace-nowrap truncate" :title="row.specs[h.id]?.label ?? '—'">
+                    class="px-4 py-3 text-slate-700" :title="row.specs[h.id]?.label ?? '—'">
                     {{ row.specs[h.id]?.label ?? '—' }}
                   </td>
 
                   <!-- Price -->
-                  <td class="px-5 py-3 text-right font-semibold text-slate-900 whitespace-nowrap">
+                  <td class="px-4 py-3 text-end font-semibold text-[#2f5fb6] tabular-nums whitespace-nowrap">
                     <div>{{ Number(row.final_price ?? row.price ?? 0).toFixed(3) }} <span class="text-slate-500 font-normal">{{ t('common.omr') }}</span></div>
                     <div v-if="row.has_discount" class="text-xs font-normal text-slate-400 line-through">
                       {{ Number(row.original_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}
@@ -1022,27 +835,17 @@ onBeforeUnmount(() => {
 
                 <!-- Optional: empty state row -->
                 <tr v-if="visibleRows.length === 0">
-	                  <td :colspan="headers.length + 2" role="status" class="px-5 py-6 text-center text-slate-500">
+                  <td :colspan="headers.length + 2" role="status" class="px-5 py-6 text-center text-slate-500">
                     {{ t('listing.noProducts') }}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-
-
-
         </div>
-
-
-      </main>
+      </div>
     </div>
-  </section>
-
-
-
-
-
+  </main>
 </template>
 
 <style scoped>
@@ -1061,7 +864,7 @@ onBeforeUnmount(() => {
   height: 18px;
   border: 3px solid white;
   border-radius: 999px;
-  background: rgb(13 148 136);
+  background: #2f5fb6;
   box-shadow: 0 2px 8px rgb(15 23 42 / 0.25);
 }
 
@@ -1071,7 +874,7 @@ onBeforeUnmount(() => {
   height: 18px;
   border: 3px solid white;
   border-radius: 999px;
-  background: rgb(13 148 136);
+  background: #2f5fb6;
   box-shadow: 0 2px 8px rgb(15 23 42 / 0.25);
 }
 </style>

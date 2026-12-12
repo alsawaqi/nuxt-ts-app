@@ -79,7 +79,7 @@ useHead(() => {
 
 <template>
   <section class="bg-slate-50">
-    <div class="max-w-5xl mx-auto px-4 py-10 md:py-14">
+    <div class="max-w-4xl mx-auto px-4 py-6 sm:px-6 md:py-10">
       <nav class="mb-6 text-sm text-slate-600">
         <NuxtLink :to="localePath('/')" class="hover:text-cyan-700">{{ t('common.home') }}</NuxtLink>
         <span class="mx-2">/</span>
@@ -88,7 +88,7 @@ useHead(() => {
 
       <div class="mb-8">
         <p class="text-sm font-semibold uppercase tracking-wide text-cyan-700">{{ t('footer.orderSupport') }}</p>
-        <h1 class="mt-2 text-3xl font-bold text-slate-950">{{ field(page, 'title') }}</h1>
+        <h1 class="mt-2 text-2xl sm:text-3xl font-bold text-slate-950">{{ field(page, 'title') }}</h1>
         <p class="mt-3 max-w-3xl text-slate-600">{{ field(page, 'summary') }}</p>
       </div>
 
@@ -96,10 +96,10 @@ useHead(() => {
         <section
           v-for="section in page?.sections"
           :key="section.heading"
-          class="border border-slate-200 bg-white p-5"
+          class="rounded-xl border border-slate-200 bg-white p-4 sm:p-6"
         >
           <h2 class="text-lg font-semibold text-slate-900">{{ field(section, 'heading') }}</h2>
-          <p class="mt-2 text-sm leading-6 text-slate-700">{{ field(section, 'body') }}</p>
+          <p class="mt-2 text-base leading-7 text-slate-700">{{ field(section, 'body') }}</p>
         </section>
       </div>
 

@@ -33,7 +33,7 @@ const pendingEmail = ref<string>('')
 
 const isResending = ref(false)
 const resendMessage = ref('')
-
+const formError = ref('')
 
 const form = ref<RegisterForm>({
   name: '',
@@ -73,9 +73,8 @@ watch(() => form.value.username, (val: string) => {
     : ''
 })
 
-watch(() => form.value.password_confirmation, (val) => {
-  errors.password_confirmation =
-    val !== form.value.password ? 'Passwords do not match.' : ''
+watch([() => form.value.password, () => form.value.password_confirmation], ([password, confirmation]) => {
+  errors.password_confirmation = confirmation && password !== confirmation ? 'Passwords do not match.' : ''
 })
 
 const isFormValid = computed((): boolean => {
@@ -93,7 +92,8 @@ const isFormValid = computed((): boolean => {
 })
 
 const submitForm = async (): Promise<void> => {
-  if (!isFormValid.value) return
+  if (!isFormValid.value || isSubmitting.value) return
+  formError.value = ''
 
   isSubmitting.value = true
 
@@ -115,11 +115,10 @@ const submitForm = async (): Promise<void> => {
       // NO token cookie, NO auto-login, NO userStore here
     } else {
       // unexpected case (shouldn't normally happen)
-      console.warn('Unexpected register response:', response.data)
+      formError.value = 'Registration could not be confirmed. Please try again.'
     }
 
   } catch (err: any) {
-    console.error('Registration error:', err)
 
     // If validation failed (422), show backend validation in UI
     if (err.response && err.response.status === 422 && err.response.data?.errors) {
@@ -130,12 +129,13 @@ const submitForm = async (): Promise<void> => {
       errors.password = backendErrors.password?.[0] || ''
       errors.password_confirmation = backendErrors.password_confirmation?.[0] || ''
     }
+    if (!Object.values(errors).some(Boolean)) {
+      formError.value = 'Registration failed. Please try again.'
+    }
   } finally {
     isSubmitting.value = false
   }
 }
-
-
 
 const resendVerification = async () => {
   if (!pendingEmail.value || isResending.value) return
@@ -149,8 +149,7 @@ const resendVerification = async () => {
     })
 
     resendMessage.value = 'Verification link sent.'
-  } catch (err) {
-    console.error('Resend error:', err)
+  } catch {
     resendMessage.value = 'Could not resend email.'
   } finally {
     isResending.value = false
@@ -159,248 +158,229 @@ const resendVerification = async () => {
 </script>
 
 <template>
+  <AuthPanel :wide="!success">
+    <Transition name="fade-slide" mode="out-in">
+      <div v-if="!success">
+        <div class="text-center mb-6">
+          <h1 class="text-2xl font-bold text-slate-900">Create your account</h1>
+          <p class="text-sm text-slate-600 mt-2">It only takes a minute to get started</p>
+        </div>
 
-  <section class="bg-gray-100">
-
-    <div class="w-full h-[250px] overflow-hidden">
-      <img src="../public/images/banners.jpg" alt="Banner" class="w-full h-full object-cover" />
-    </div>
-
-
-    <div class="bg-gray-100 flex items-center justify-center pt-6 pb-16 px-4">
-
-      <Transition name="fade-slide" mode="out-in">
-
-        <div v-if="!success"
-          class="min-h-[60vh] flex items-center justify-center px-4 py-10 bg-gradient-to-b from-slate-50 to-slate-100">
-          <div
-            class="w-full max-w-4xl bg-white/95 backdrop-blur rounded-2xl border border-slate-200 shadow-xl p-8 md:p-12">
-            <div class="flex justify-center mb-4">
-
-              <img src="../public/logonew1.jpg" alt="Logo" class="mx-auto mb-4" />
-
+        <p v-if="formError" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {{ formError }}
+        </p>
+        <form @submit.prevent="submitForm" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Full Name -->
+          <div class="md:col-span-1">
+            <label for="name" class="block text-sm font-medium text-slate-700 mb-1.5">Full Name</label>
+            <div class="relative">
+              <span
+                class="pointer-events-none absolute inset-y-0 start-0 grid w-10 place-items-center text-slate-400">
+                <!-- user icon -->
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H3z" />
+                </svg>
+              </span>
+              <input id="name" :aria-invalid="!!errors.name" :aria-describedby="errors.name ? 'name-error' : undefined" autocomplete="name" @input="errors.name = ''"
+                v-model="form.name" type="text" placeholder="e.g. Ahmed Al-Farsi" class="w-full rounded-lg border border-slate-300 bg-white ps-10 pe-3 py-2.5
+                  text-slate-900 placeholder-slate-500 shadow-sm
+                  focus:outline-none focus:ring-2 focus:ring-[#2f5fb6] focus:border-[#2f5fb6]" required />
             </div>
-            <!-- Heading -->
-            <div class="text-center mb-8">
-              <h2 class="text-3xl font-bold text-slate-900">Create your account</h2>
-              <p class="text-sm text-slate-500 mt-1">It only takes a minute to get started</p>
+            <p v-if="errors.name" id="name-error" role="alert" class="text-xs text-red-600 mt-1">{{ errors.name }}</p>
+          </div>
+
+          <!-- Username -->
+          <div class="md:col-span-1">
+            <label for="username" class="block text-sm font-medium text-slate-700 mb-1.5">Username</label>
+            <div class="relative">
+              <span
+                class="pointer-events-none absolute inset-y-0 start-0 grid w-10 place-items-center text-slate-400">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                  <path
+                    d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zM8 11c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.96 1.97 3.45V19c0 .35-.06.68-.17 1H23c.55 0 1-.45 1-1v-.5C24 14.17 19.33 13 16 13z" />
+                </svg>
+              </span>
+              <input id="username" :aria-invalid="!!errors.username" :aria-describedby="errors.username ? 'username-error' : undefined" autocomplete="username"
+                v-model="form.username" type="text" placeholder="your_username"
+                @input="form.username = form.username.replace(/\s/g, '')" class="w-full rounded-lg border bg-white ps-10 pe-3 py-2.5
+                  focus:outline-none focus:ring-2
+                  text-slate-900 placeholder-slate-500 shadow-sm"
+                :class="errors.username ? 'border-red-500 ring-red-400' : 'border-slate-300 focus:ring-[#2f5fb6] focus:border-[#2f5fb6]'" />
             </div>
+            <p v-if="errors.username" id="username-error" role="alert" class="text-xs text-red-600 mt-1">{{ errors.username }}</p>
+          </div>
 
-            <form @submit.prevent="submitForm" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <!-- Full Name -->
-              <div class="md:col-span-1">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
-                <div class="relative">
-                  <span
-                    class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-slate-400">
-                    <!-- user icon -->
-                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path d="M10 10a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H3z" />
-                    </svg>
-                  </span>
-                  <input v-model="form.name" type="text" placeholder="e.g. Ahmed Al-Farsi" class="w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 py-2.5
-                      text-slate-900 placeholder-slate-400 shadow-sm
-                      focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" required />
-                </div>
-              </div>
+          <!-- Email -->
+          <div class="md:col-span-2">
+            <label for="email" class="block text-sm font-medium text-slate-700 mb-1.5">Email</label>
+            <div class="relative">
+              <span
+                class="pointer-events-none absolute inset-y-0 start-0 grid w-10 place-items-center text-slate-400">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path
+                    d="M2.94 6.34A2 2 0 014.6 5h10.8a2 2 0 011.67.94l-7.07 4.12a1.5 1.5 0 01-1.53 0L2.94 6.34z" />
+                  <path
+                    d="M18 8.12v5.38A2.5 2.5 0 0115.5 16h-11A2.5 2.5 0 012 13.5V8.12l6.34 3.7a3 3 0 002.98 0L18 8.12z" />
+                </svg>
+              </span>
+              <input id="email" :aria-invalid="!!errors.email" :aria-describedby="errors.email ? 'email-error' : undefined" autocomplete="email"
+                v-model="form.email" type="email" placeholder="you@example.com" @input="validateEmail" class="w-full rounded-lg border bg-white ps-10 pe-3 py-2.5
+                  focus:outline-none focus:ring-2
+                  text-slate-900 placeholder-slate-500 shadow-sm"
+                :class="errors.email ? 'border-red-500 ring-red-400' : 'border-slate-300 focus:ring-[#2f5fb6] focus:border-[#2f5fb6]'" />
+            </div>
+            <p v-if="errors.email" id="email-error" role="alert" class="text-xs text-red-600 mt-1">{{ errors.email }}</p>
+          </div>
 
-              <!-- Username -->
-              <div class="md:col-span-1">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Username</label>
-                <div class="relative">
-                  <span
-                    class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-slate-400">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                      <path
-                        d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zM8 11c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.96 1.97 3.45V19c0 .35-.06.68-.17 1H23c.55 0 1-.45 1-1v-.5C24 14.17 19.33 13 16 13z" />
-                    </svg>
-                  </span>
-                  <input v-model="form.username" type="text" placeholder="your_username"
-                    @input="form.username = form.username.replace(/\s/g, '')" class="w-full rounded-lg border bg-white pl-10 pr-3 py-2.5
-                      focus:outline-none focus:ring-2
-                      text-slate-900 placeholder-slate-400 shadow-sm"
-                    :class="errors.username ? 'border-red-500 ring-red-400' : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'" />
-                </div>
-                <p v-if="errors.username" class="text-xs text-red-600 mt-1">{{ errors.username }}</p>
-              </div>
+          <!-- Password -->
+          <div class="md:col-span-1">
+            <label for="password" class="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+            <div class="relative">
+              <span
+                class="pointer-events-none absolute inset-y-0 start-0 grid w-10 place-items-center text-slate-400">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd"
+                    d="M5 8V6a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1h1zm2-2a3 3 0 116 0v2H7V6z"
+                    clip-rule="evenodd" />
+                </svg>
+              </span>
+              <input id="password" :aria-invalid="!!errors.password" :aria-describedby="errors.password ? 'password-error' : undefined" @input="errors.password = ''"
+                v-model="form.password" :type="showPass ? 'text' : 'password'"
+                placeholder="Create a strong password" autocomplete="new-password" class="w-full rounded-lg border bg-white px-10 py-2.5
+                  text-slate-900 placeholder-slate-500 shadow-sm
+                  focus:outline-none focus:ring-2 focus:ring-[#2f5fb6] focus:border-[#2f5fb6] border-slate-300" />
+              <button type="button" :aria-pressed="showPass" @click="togglePass"
+                class="absolute inset-y-0 end-0 grid w-10 place-items-center text-slate-500 hover:text-slate-700"
+                title="Show/Hide password">
+                <svg v-if="!showPass" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12z" />
+                  <circle cx="12" cy="12" r="3.25" stroke-width="1.8" />
+                </svg>
+                <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M3 3l18 18M9.88 9.88A3.25 3.25 0 0114.12 14.1M6.7 6.7C4.8 7.93 3.4 9.66 2.25 12c0 0 3.75 6.75 9.75 6.75 2.02 0 3.83-.58 5.34-1.47M12 5.25c2.46 0 4.6.92 6.31 2.11A18.2 18.2 0 0121.75 12" />
+                </svg>
+              </button>
+            </div>
+            <p v-if="errors.password" id="password-error" role="alert" class="text-xs text-red-600 mt-1">{{ errors.password }}</p>
+          </div>
 
-              <!-- Email -->
-              <div class="md:col-span-1">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                <div class="relative">
-                  <span
-                    class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-slate-400">
-                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path
-                        d="M2.94 6.34A2 2 0 014.6 5h10.8a2 2 0 011.67.94l-7.07 4.12a1.5 1.5 0 01-1.53 0L2.94 6.34z" />
-                      <path
-                        d="M18 8.12v5.38A2.5 2.5 0 0115.5 16h-11A2.5 2.5 0 012 13.5V8.12l6.34 3.7a3 3 0 002.98 0L18 8.12z" />
-                    </svg>
-                  </span>
-                  <input v-model="form.email" type="email" placeholder="you@example.com" @input="validateEmail" class="w-full rounded-lg border bg-white pl-10 pr-3 py-2.5
-                      focus:outline-none focus:ring-2
-                      text-slate-900 placeholder-slate-400 shadow-sm"
-                    :class="errors.email ? 'border-red-500 ring-red-400' : 'border-slate-300 focus:ring-teal-500 focus:border-teal-500'" />
-                </div>
-                <p v-if="errors.email" class="text-xs text-red-600 mt-1">{{ errors.email }}</p>
-              </div>
+          <!-- Confirm Password -->
+          <div class="md:col-span-1">
+            <label for="password_confirmation" class="block text-sm font-medium text-slate-700 mb-1.5">Confirm Password</label>
+            <div class="relative">
+              <span
+                class="pointer-events-none absolute inset-y-0 start-0 grid w-10 place-items-center text-slate-400">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd"
+                    d="M5 8V6a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1h1zm2-2a3 3 0 116 0v2H7V6z"
+                    clip-rule="evenodd" />
+                </svg>
+              </span>
+              <input id="password_confirmation" :aria-invalid="!!errors.password_confirmation" :aria-describedby="errors.password_confirmation ? 'password_confirmation-error' : undefined"
+                v-model="form.password_confirmation" :type="showPass2 ? 'text' : 'password'"
+                placeholder="Re-enter password" autocomplete="new-password" class="w-full rounded-lg border bg-white px-10 py-2.5
+                  text-slate-900 placeholder-slate-500 shadow-sm
+                  focus:outline-none focus:ring-2
+                  border-slate-300"
+                :class="errors.password_confirmation ? 'focus:ring-red-400 focus:border-red-500' : 'focus:ring-[#2f5fb6] focus:border-[#2f5fb6]'" />
+              <button type="button" :aria-pressed="showPass2" @click="togglePass2"
+                class="absolute inset-y-0 end-0 grid w-10 place-items-center text-slate-500 hover:text-slate-700"
+                title="Show/Hide password">
+                <svg v-if="!showPass2" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12z" />
+                  <circle cx="12" cy="12" r="3.25" stroke-width="1.8" />
+                </svg>
+                <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M3 3l18 18M9.88 9.88A3.25 3.25 0 0114.12 14.1M6.7 6.7C4.8 7.93 3.4 9.66 2.25 12c0 0 3.75 6.75 9.75 6.75 2.02 0 3.83-.58 5.34-1.47M12 5.25c2.46 0 4.6.92 6.31 2.11A18.2 18.2 0 0121.75 12" />
+                </svg>
+              </button>
+            </div>
+            <p v-if="errors.password_confirmation" id="password_confirmation-error" role="alert" class="text-xs text-red-600 mt-1">{{ errors.password_confirmation
+              }}</p>
+          </div>
 
-              <!-- Password -->
-              <div class="md:col-span-1">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
-                <div class="relative">
-                  <span
-                    class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-slate-400">
-                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fill-rule="evenodd"
-                        d="M5 8V6a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1h1zm2-2a3 3 0 116 0v2H7V6z"
-                        clip-rule="evenodd" />
-                    </svg>
-                  </span>
-                  <input v-model="form.password" :type="showPass ? 'text' : 'password'"
-                    placeholder="Create a strong password" autocomplete="new-password" class="w-full rounded-lg border bg-white pl-10 pr-10 py-2.5
-                      text-slate-900 placeholder-slate-400 shadow-sm
-                      focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 border-slate-300" />
-                  <button type="button" :aria-pressed="showPass" @click="togglePass"
-                    class="absolute inset-y-0 right-0 grid w-10 place-items-center text-slate-500 hover:text-slate-700"
-                    title="Show/Hide password">
-                    <svg v-if="!showPass" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                        d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12z" />
-                      <circle cx="12" cy="12" r="3.25" stroke-width="1.8" />
-                    </svg>
-                    <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                        d="M3 3l18 18M9.88 9.88A3.25 3.25 0 0114.12 14.1M6.7 6.7C4.8 7.93 3.4 9.66 2.25 12c0 0 3.75 6.75 9.75 6.75 2.02 0 3.83-.58 5.34-1.47M12 5.25c2.46 0 4.6.92 6.31 2.11A18.2 18.2 0 0121.75 12" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+          <!-- Submit -->
+          <div class="md:col-span-2 pt-2">
+            <button type="submit" :disabled="!isFormValid || isSubmitting" class="w-full inline-flex items-center justify-center rounded-lg
+                bg-[#2f5fb6] hover:bg-[#244b91] text-white font-semibold
+                py-3 shadow-sm disabled:opacity-60 transition">
+              <span v-if="isSubmitting"
+                class="animate-spin inline-block w-5 h-5 me-2 border-2 border-white border-t-transparent rounded-full"></span>
+              Register
+            </button>
+            <p class="mt-3 text-center text-sm text-slate-600">
+              Already have an account?
+              <NuxtLink to="/login" class="font-medium text-[#2f5fb6] hover:underline">Sign in</NuxtLink>
+            </p>
+          </div>
+        </form>
+      </div>
 
-              <!-- Confirm Password -->
-              <div class="md:col-span-1">
-                <label class="block text-sm font-medium text-slate-700 mb-1">Confirm Password</label>
-                <div class="relative">
-                  <span
-                    class="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-slate-400">
-                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                      <path fill-rule="evenodd"
-                        d="M5 8V6a5 5 0 0110 0v2h1a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1h1zm2-2a3 3 0 116 0v2H7V6z"
-                        clip-rule="evenodd" />
-                    </svg>
-                  </span>
-                  <input v-model="form.password_confirmation" :type="showPass2 ? 'text' : 'password'"
-                    placeholder="Re-enter password" autocomplete="new-password" class="w-full rounded-lg border bg-white pl-10 pr-10 py-2.5
-                      text-slate-900 placeholder-slate-400 shadow-sm
-                      focus:outline-none focus:ring-2
-                      border-slate-300"
-                    :class="errors.password_confirmation ? 'focus:ring-red-400 focus:border-red-500' : 'focus:ring-teal-500 focus:border-teal-500'" />
-                  <button type="button" :aria-pressed="showPass2" @click="togglePass2"
-                    class="absolute inset-y-0 right-0 grid w-10 place-items-center text-slate-500 hover:text-slate-700"
-                    title="Show/Hide password">
-                    <svg v-if="!showPass2" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                        d="M2.25 12s3.75-6.75 9.75-6.75S21.75 12 21.75 12s-3.75 6.75-9.75 6.75S2.25 12 2.25 12z" />
-                      <circle cx="12" cy="12" r="3.25" stroke-width="1.8" />
-                    </svg>
-                    <svg v-else class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                        d="M3 3l18 18M9.88 9.88A3.25 3.25 0 0114.12 14.1M6.7 6.7C4.8 7.93 3.4 9.66 2.25 12c0 0 3.75 6.75 9.75 6.75 2.02 0 3.83-.58 5.34-1.47M12 5.25c2.46 0 4.6.92 6.31 2.11A18.2 18.2 0 0121.75 12" />
-                    </svg>
-                  </button>
-                </div>
-                <p v-if="errors.password_confirmation" class="text-xs text-red-600 mt-1">{{ errors.password_confirmation
-                  }}</p>
-              </div>
-
-              <!-- Submit -->
-              <div class="md:col-span-2 pt-2">
-                <button type="submit" :disabled="!isFormValid || isSubmitting" class="w-full inline-flex items-center justify-center rounded-lg
-                    bg-gradient-to-r from-cyan-600 to-teal-600 text-white font-semibold
-                    py-3 shadow-sm hover:opacity-95 disabled:opacity-60 transition">
-                  <span v-if="isSubmitting"
-                    class="animate-spin inline-block w-5 h-5 mr-2 border-2 border-white border-t-transparent rounded-full"></span>
-                  Register
-                </button>
-                <p class="mt-3 text-center text-xs text-slate-500">
-                  Already have an account?
-                  <NuxtLink to="/login" class="font-medium text-cyan-700 hover:underline">Sign in</NuxtLink>
-                </p>
-              </div>
-            </form>
+      <div v-else role="status" class="space-y-6 text-center">
+        <div class="flex justify-center">
+          <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xl font-bold shadow-inner">
+            ✓
           </div>
         </div>
 
-        <!-- Success state -->
+        <h1 class="text-xl font-semibold text-slate-900">
+          Check your email to activate your account
+        </h1>
 
+        <p class="text-sm text-slate-600 leading-relaxed">
+          We've sent a verification link to
+          <span class="font-medium text-slate-900">{{ pendingEmail }}</span>.
+          Click the link in that email to verify your address before logging in.
+        </p>
 
-        <div v-else class="text-center space-y-6 py-16 max-w-md mx-auto">
-  <div class="flex justify-center">
-    <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xl font-bold shadow-inner">
-      ✓
-    </div>
-  </div>
+        <div class="space-y-3">
+          <!-- resend button with spinner / disabled -->
+          <button
+            type="button"
+            class="w-full inline-flex items-center justify-center rounded-lg
+                   border border-slate-300 bg-white text-slate-700 text-sm font-medium
+                   py-2.5 shadow-sm hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            :disabled="isResending"
+            @click="resendVerification"
+          >
+            <svg
+              v-if="isResending"
+              class="animate-spin h-4 w-4 me-2"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+            >
+              <circle class="opacity-25" cx="12" cy="12" r="10"
+                      stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor"
+                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+            </svg>
+            <span>{{ isResending ? 'Sending…' : 'Resend verification email' }}</span>
+          </button>
 
-  <h2 class="text-xl font-semibold text-slate-900">
-    Check your email to activate your account
-  </h2>
+          <!-- small success/fail message -->
+          <p v-if="resendMessage" class="text-xs text-slate-500">
+            {{ resendMessage }}
+          </p>
 
-  <p class="text-sm text-slate-600 leading-relaxed">
-    We've sent a verification link to
-    <span class="font-medium text-slate-900">{{ pendingEmail }}</span>.
-    Click the link in that email to verify your address before logging in.
-  </p>
+          <NuxtLink
+            to="/login"
+            class="block w-full text-center rounded-lg bg-[#2f5fb6] text-white text-sm font-medium py-2.5 shadow-sm hover:bg-[#244b91] transition"
+          >
+            Go to Login
+          </NuxtLink>
+        </div>
 
-  <div class="space-y-3">
-    <!-- resend button with spinner / disabled -->
-    <button
-      type="button"
-      class="w-full inline-flex items-center justify-center rounded-lg
-             border border-slate-300 bg-white text-slate-700 text-sm font-medium
-             py-2.5 shadow-sm hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
-      :disabled="isResending"
-      @click="resendVerification"
-    >
-      <svg
-        v-if="isResending"
-        class="animate-spin h-4 w-4 mr-2"
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-      >
-        <circle class="opacity-25" cx="12" cy="12" r="10"
-                stroke="currentColor" stroke-width="4"/>
-        <path class="opacity-75" fill="currentColor"
-              d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
-      </svg>
-      <span>{{ isResending ? 'Sending…' : 'Resend verification email' }}</span>
-    </button>
-
-    <!-- small success/fail message -->
-    <p v-if="resendMessage" class="text-xs text-slate-500">
-      {{ resendMessage }}
-    </p>
-
-    <NuxtLink
-      to="/login"
-      class="block w-full text-center rounded-lg bg-teal-600 text-white text-sm font-medium py-2.5 shadow-sm hover:bg-teal-700 transition"
-    >
-      Go to Login
-    </NuxtLink>
-  </div>
-
-  <p class="text-[11px] text-slate-500">
-    Didn’t get the email after a minute or two? Check your spam or junk folder.
-  </p>
-</div>
-  
-
-
-      </Transition>
-    </div>
-
-  </section>
-
+        <p class="text-xs text-slate-600">
+          Didn’t get the email after a minute or two? Check your spam or junk folder.
+        </p>
+      </div>
+    </Transition>
+  </AuthPanel>
 </template>
 
 <style scoped>

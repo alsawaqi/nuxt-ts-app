@@ -111,17 +111,17 @@ const submit = async () => {
 </script>
 
  <template>
-  <div class="relative">
+  <div class="relative min-w-0">
     <!-- HERO -->
     <section class="bg-gradient-to-b from-slate-50 via-white to-slate-50">
-      <div class="max-w-screen-xl mx-auto px-6 pt-24 pb-12 lg:pt-28">
-        <div class="grid lg:grid-cols-2 gap-10 items-start">
+      <div class="max-w-screen-xl mx-auto px-4 py-8 sm:px-6 lg:py-12">
+        <div class="grid lg:grid-cols-2 gap-6 lg:gap-10 items-start">
           <!-- LEFT -->
           <div>
             <span class="inline-flex items-center gap-2 text-xs font-medium text-sky-700 bg-sky-50 ring-1 ring-sky-100 px-2.5 py-1 rounded-full">
               <span>✉️</span> {{ contactCopy.eyebrow }}
             </span>
-            <h1 class="mt-3 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">
+            <h1 class="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
               {{ contactCopy.title }}
             </h1>
             <p class="mt-3 text-slate-600 max-w-prose">
@@ -129,19 +129,19 @@ const submit = async () => {
             </p>
 
             <!-- Quick actions -->
-            <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="mt-6 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-1 gap-3">
               <a href="tel:+96824460320" class="group flex items-center gap-3 rounded-xl ring-1 ring-slate-200 bg-white p-3 hover:shadow-sm transition">
-                <div class="h-9 w-9 grid place-items-center rounded-lg bg-sky-50 ring-1 ring-sky-100">
+                <div class="h-9 w-9 shrink-0 grid place-items-center rounded-lg bg-sky-50 ring-1 ring-sky-100">
                   <svg class="h-5 w-5 text-sky-600" viewBox="0 0 24 24" fill="currentColor"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24 11.36 11.36 0 003.56.57 1 1 0 011 1V20a1 1 0 01-1 1C10.07 21 3 13.93 3 5a1 1 0 011-1h2.5a1 1 0 011 1c0 1.23.2 2.43.57 3.56a1 1 0 01-.25 1.02l-2.2 2.21z"/></svg>
                 </div>
                 <div>
                   <div class="text-[11px] uppercase tracking-wide text-slate-500">Call</div>
-                  <div class="font-semibold text-slate-900">+968 2446 0320</div>
+                  <div class="font-semibold text-slate-900"><bdi dir="ltr">+968 2446 0320</bdi></div>
                 </div>
               </a>
 
               <a href="mailto:motorsales@isc-depot.com" class="group flex items-center gap-3 rounded-xl ring-1 ring-slate-200 bg-white p-3 hover:shadow-sm transition">
-                <div class="h-9 w-9 grid place-items-center rounded-lg bg-emerald-50 ring-1 ring-emerald-100">
+                <div class="h-9 w-9 shrink-0 grid place-items-center rounded-lg bg-emerald-50 ring-1 ring-emerald-100">
                   <svg class="h-5 w-5 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path d="M2.94 6.34A2 2 0 014.6 5h10.8a2 2 0 011.67.94l-7.07 4.12a1.5 1.5 0 01-1.53 0L2.94 6.34z"/><path d="M18 8.12v5.38A2.5 2.5 0 0115.5 16h-11A2.5 2.5 0 012 13.5V8.12l6.34 3.7a3 3 0 002.98 0L18 8.12z"/></svg>
                 </div>
                 <div>
@@ -151,19 +151,19 @@ const submit = async () => {
               </a>
 
               <div class="flex items-center gap-3 rounded-xl ring-1 ring-slate-200 bg-white p-3">
-                <div class="h-9 w-9 grid place-items-center rounded-lg bg-amber-50 ring-1 ring-amber-100">
+                <div class="h-9 w-9 shrink-0 grid place-items-center rounded-lg bg-amber-50 ring-1 ring-amber-100">
                   <svg class="h-5 w-5 text-amber-600" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h12v2H6zM4 6h16v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 3v2h8V9H8z"/></svg>
                 </div>
                 <div>
                   <div class="text-[11px] uppercase tracking-wide text-slate-500">Mobile</div>
-                  <div class="font-semibold text-slate-900">+968 9321 9447</div>
+                  <div class="font-semibold text-slate-900"><bdi dir="ltr">+968 9321 9447</bdi></div>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- RIGHT: Form card -->
-<div class="relative">
+<div class="relative min-w-0">
   <div
     class="isolate rounded-2xl bg-white/98 supports-[backdrop-filter]:bg-white/90 backdrop-blur
            ring-1 ring-slate-200 shadow-lg p-5 sm:p-7 antialiased"

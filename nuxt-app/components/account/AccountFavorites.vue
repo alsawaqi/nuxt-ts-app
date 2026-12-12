@@ -4,7 +4,7 @@ import { useCartStore } from '~/stores/cart'
 
 const { $toast: toast, $axios, $r2Url } = useNuxtApp()
 const cart = useCartStore()
-const { t, productName } = useStorefrontLocale()
+const { t, productName, localePath } = useStorefrontLocale()
 
 interface FavImg { Image_Path: string }
 interface FavProduct {
@@ -79,14 +79,14 @@ onMounted(fetchFavorites)
 </script>
 
 <template>
-  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-    <div class="flex items-center justify-between mb-3">
+  <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
       <h2 class="text-lg font-semibold text-slate-900">{{ t('account.favorites') }}</h2>
       <span class="text-xs text-slate-500">{{ t(favorites.length === 1 ? 'common.item' : 'common.items', { count: favorites.length }) }}</span>
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div v-if="loading" class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
       <div v-for="i in 6" :key="i" class="animate-pulse rounded-xl border border-slate-200 p-3">
         <div class="h-28 bg-slate-100 rounded-md mb-3"></div>
         <div class="h-4 bg-slate-100 rounded w-3/4 mb-2"></div>
@@ -102,33 +102,33 @@ onMounted(fetchFavorites)
     </div>
 
     <!-- Grid -->
-    <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div v-else class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
       <div
         v-for="p in favorites"
         :key="p.id"
-        class="group rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+        class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-blue-300"
       >
-        <NuxtLink :to="`/product/${p.Slug}`" class="block">
+        <NuxtLink :to="localePath('/product/' + p.Slug)" class="block">
           <div class="aspect-[4/3] bg-slate-50 grid place-items-center">
             <img
               :src="p.images?.[0]?.Image_Path ? `${$r2Url}/${p.images[0].Image_Path}` : ''"
               :alt="productName(p)"
-              class="max-h-40 w-auto object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+              class="max-h-40 w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
               loading="lazy"
             />
           </div>
         </NuxtLink>
 
-        <div class="p-3 space-y-2">
-          <NuxtLink :to="`/product/${p.Slug}`" class="block text-sm font-medium text-slate-900 line-clamp-2">
+        <div class="flex flex-1 flex-col gap-2 p-3">
+          <NuxtLink :to="localePath('/product/' + p.Slug)" class="block text-sm font-medium text-slate-900 line-clamp-2">
             {{ productName(p) }}
           </NuxtLink>
-          <div class="text-emerald-600 font-semibold text-sm">{{ t('common.omr') }} {{ p.Product_Price }}</div>
+          <div class="text-[#2f5fb6] font-bold text-base">{{ t('common.omr') }} {{ p.Product_Price }}</div>
 
-          <div class="flex items-center gap-2 pt-1">
+          <div class="mt-auto flex items-center gap-2 pt-1">
             <button
               @click="addToCart(p)"
-              class="flex-1 inline-flex items-center justify-center rounded-lg bg-slate-900 text-white text-xs font-medium py-2 hover:opacity-95"
+              class="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-[#2f5fb6] px-1 py-2 text-sm font-semibold text-white hover:bg-[#244b91]"
             >
               {{ t('product.addToCart') }}
             </button>
@@ -136,7 +136,7 @@ onMounted(fetchFavorites)
             <button
               @click="toggleFavorite(p)"
               :disabled="removingId === p.id"
-              class="h-9 w-9 inline-grid place-items-center rounded-lg ring-1 ring-slate-200 bg-white hover:bg-rose-50 disabled:opacity-60"
+              class="size-11 shrink-0 inline-grid place-items-center rounded-lg ring-1 ring-slate-200 bg-white hover:bg-rose-50 disabled:opacity-60"
               :aria-pressed="true"
               :title="t('favorites.removeTitle')"
             >

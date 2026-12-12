@@ -114,17 +114,6 @@ interface Product {
 
 }
 
-interface SpecificationGroup {
-  category: string;
-  values: string[];
-}
-
-interface ProductDetailsResponse {
-  product: Product;
-  specifications: SpecificationGroup[];
-  review_summary?: ReviewSummary;
-}
-
 interface ReviewSummary {
   average_rating: string;
   review_count: number;
@@ -211,7 +200,6 @@ const goSubSub = () => {
 
 const sellerOffers = ref<Array<{ vendor_offer_id: number | null; seller_name: string; price: number; stock: number }>>([])
 const product = ref<Product | null>(null)
-const specifications = ref<SpecificationGroup[]>([])
 const reviewSummary = ref<ReviewSummary>({ average_rating: '0.00', review_count: 0, distribution: {} })
 const reviews = ref<ProductReview[]>([])
 const questions = ref<ProductQuestion[]>([])
@@ -304,32 +292,25 @@ useHead(() => {
 })
 
 
-const getProductFeatures = async (): Promise<void> => {
-    
-    try{
-        const response = await $axios.get(`/api/products/value/${slug.value}`);
-         console.log('Product features response:', response.data.is_ative);
-      
-        is_active.value = response.data.is_ative;
-        features.value = response.data.features;
-        
-
-    }catch(error){
-        console.error('Error fetching product features:', error);
-    }finally{
-
-    }
-  
-
-
+const getProductFeatures = async () => {
+  const current = slug.value
+  try {
+    const { data } = await $axios.get('/api/products/value/' + current)
+    if (slug.value !== current) return
+    is_active.value = data.is_ative || []
+    features.value = data.features || []
+  } catch {
+    if (slug.value !== current) return
+    is_active.value = []
+    features.value = []
+  }
 }
-
 
 const normalizedIsActive = computed(() =>
   (is_active.value ?? [])
     .filter(Boolean)
     .map((x: any) => ({
-      label: x?.description?.Product_Specification_Description_Name ?? '',
+      label: field(x?.description, 'Product_Specification_Description_Name'),
       value: field(x?.spec_value, 'value'),
     }))
 )
@@ -344,11 +325,6 @@ const loadLocalFav = () => {
   if (!product.value) return
   isFavorited.value = localStorage.getItem(`fav:${product.value.id}`) === '1'
 }
-
-// call after product loads
-watch(product, (p) => {
-  if (p && import.meta.client) loadLocalFav()
-})
 
 const toggleFavorite = async () => {
   if (!product.value || favBusy.value) return
@@ -494,63 +470,56 @@ const rememberRecentlyViewedProduct = () => {
   loadRecentlyViewedProducts()
 }
 
-const fetchRelatedProducts = async () => {
-  if (!subSub.value?.Slug || !product.value) {
-    relatedProducts.value = []
-    return
-  }
 
+// Only the public catalogue and seller choices are shared between SSR and hydration.
+// Customer favorites, recent views and engagement are initialized on the client.
+async function fetchRelatedProducts(current: Product) {
+  const categorySlug = current.sub_sub_department?.Slug
+  if (!categorySlug) return []
   try {
-    const { data } = await $axios.get(`/api/products/${subSub.value.Slug}`)
-    relatedProducts.value = filterAndSortProducts(data?.products || [], { sort: 'rating_desc' })
-      .filter((item: any) => Number(item.id) !== Number(product.value?.id))
+    const { data } = await $axios.get('/api/products/' + categorySlug)
+    return filterAndSortProducts(data?.products || [], { sort: 'rating_desc' })
+      .filter((item: any) => Number(item.id) !== Number(current.id))
       .slice(0, 4)
-  } catch (error) {
-    relatedProducts.value = []
+  } catch {
+    return []
   }
 }
 
+async function loadProductPage() {
+  try {
+    const { data } = await $axios.get('/api/products/details/' + slug.value, {
+      params: { vendor_offer_id: route.query.vendor_offer_id || undefined },
+    })
+    const current: Product = data.product
+    if (!current) throw new Error('Missing product')
+    return {
+      product: current,
+      offers: data.offers || [],
+      summary: data.review_summary,
+      related: await fetchRelatedProducts(current),
+    }
+  } catch (error: any) {
+    const missing = Number(error?.response?.status || error?.statusCode || error?.status) === 404
+    throw createError({
+      statusCode: missing ? 404 : 503,
+      statusMessage: missing ? 'Product not found' : 'Product information is temporarily unavailable',
+    })
+  }
+}
 
+function applyProductPage(page: Awaited<ReturnType<typeof loadProductPage>>) {
+  product.value = page.product
+  sellerOffers.value = page.offers
+  reviewSummary.value = page.summary || { average_rating: '0.00', review_count: 0, distribution: {} }
+  relatedProducts.value = page.related
+}
 
 const offerLoading = ref(false)
 let productRequest = 0
-const getProducts = async (): Promise<void> => {
-  const requestId = ++productRequest
-  offerLoading.value = true
-  try {
-    const response = await $axios.get(`/api/products/details/${slug.value}`, { params: { vendor_offer_id: route.query.vendor_offer_id || undefined } })
- 
-    if (requestId !== productRequest) return
-    product.value = {
-      ...response.data.product,
-      price: parseFloat(response.data.product.price),
-    }
-    sellerOffers.value = response.data.offers || []
-    specifications.value = response.data.specifications
-    reviewSummary.value = response.data.review_summary || reviewSummary.value
-    await fetchRelatedProducts()
- 
-  } catch (error: any) {
-    if (requestId !== productRequest) return
-    product.value = null
-    const status = Number(error?.response?.status || error?.statusCode || error?.status || 0)
-    if (status === 404) {
-      throw createError({
-        statusCode: 404,
-        statusMessage: 'Product not found',
-      })
-    }
-
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Product information is temporarily unavailable',
-    })
-  } finally {
-    if (requestId === productRequest) offerLoading.value = false
-  }
-}
 
 const fetchProductEngagement = async () => {
+  const current = slug.value
   engagementLoading.value = true
   try {
     const [reviewResponse, questionResponse] = await Promise.all([
@@ -558,13 +527,16 @@ const fetchProductEngagement = async () => {
       $axios.get(`/api/products/details/${slug.value}/questions`),
     ])
 
+    if (slug.value !== current) return
     reviewSummary.value = reviewResponse.data?.summary || reviewSummary.value
     reviews.value = reviewResponse.data?.data || []
     questions.value = questionResponse.data?.data || []
-  } catch (error) {
-    console.error('Error fetching product engagement:', error)
+  } catch {
+    if (slug.value !== current) return
+    reviews.value = []
+    questions.value = []
   } finally {
-    engagementLoading.value = false
+    if (slug.value === current) engagementLoading.value = false
   }
 }
 
@@ -648,7 +620,8 @@ const reportQuestion = async (question: ProductQuestion) => {
 
 const resetProductPage = () => {
   product.value = null
-  specifications.value = []
+  sellerOffers.value = []
+  isFavorited.value = false
   reviewSummary.value = { average_rating: '0.00', review_count: 0, distribution: {} }
   reviews.value = []
   questions.value = []
@@ -658,471 +631,412 @@ const resetProductPage = () => {
   quantity.value = 1
 }
 
-if (import.meta.server) {
-  await getProducts()
+
+const productKey = JSON.stringify(['storefront-product', slug.value, route.query.vendor_offer_id ?? null])
+const { data: initialPage, error: productError } = await useAsyncData(productKey, loadProductPage)
+if (productError.value) throw productError.value
+if (!initialPage.value) throw createError({ statusCode: 503, statusMessage: 'Product information is temporarily unavailable' })
+applyProductPage(initialPage.value)
+
+async function loadClientDetails() {
+  const current = slug.value
+  loadLocalFav()
+  await Promise.all([getProductFeatures(), fetchProductEngagement()])
+  if (slug.value === current) rememberRecentlyViewedProduct()
 }
 
-onMounted(async(): Promise<void> => {
-  if (!product.value) await getProducts()
-  await Promise.all([
-    getProductFeatures(),
-    fetchProductEngagement(),
-  ])
-  rememberRecentlyViewedProduct()
-})
-watch(() => route.query.vendor_offer_id, async () => { quantity.value = 1; await getProducts() })
+onMounted(loadClientDetails)
 
-watch(slug, async (nextSlug, previousSlug) => {
-  if (!previousSlug || nextSlug === previousSlug) return
-
-  resetProductPage()
+watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlug]) => {
+  const request = ++productRequest
+  const changedProduct = nextSlug !== previousSlug
+  if (changedProduct) {
+    resetProductPage()
+    activeIndex.value = 0
+    backInStockMessage.value = ''
+  }
+  quantity.value = 1
+  offerLoading.value = true
   try {
-    await getProducts()
-    await Promise.all([
-      getProductFeatures(),
-      fetchProductEngagement(),
-    ])
-    rememberRecentlyViewedProduct()
+    const page = await loadProductPage()
+    if (request !== productRequest) return
+    applyProductPage(page)
+    offerLoading.value = false
+    if (changedProduct) await loadClientDetails()
   } catch (error) {
-    showError(error as any)
+    if (request === productRequest) showError(error as any)
+  } finally {
+    if (request === productRequest) offerLoading.value = false
   }
 })
-
-
-
-
-
-
 </script>
 <template>
+  <main class="mx-auto max-w-7xl px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-7">
+    <nav :aria-label="locale === 'ar' ? 'مسار التنقل' : 'Breadcrumb'" class="mb-5">
+      <ol class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <li>
+          <NuxtLink :to="localePath('/')" class="text-start hover:text-[#2f5fb6]">{{ t('common.home') }}</NuxtLink>
+        </li>
 
-  <section class="bg-white">
-  <div class="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-12">
-    <div class="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8">
+        <li aria-hidden="true" class="text-slate-400">/</li>
 
+        <li>
+          <button
+            v-if="deptName"
+            type="button"
+            @click="goDept"
+            class="text-start hover:text-[#2f5fb6] font-medium"
+          >
+            {{ deptName }}
+          </button>
+          <span v-else class="text-slate-400">{{ t('common.department') }}</span>
+        </li>
 
-      
-
-      <!-- LEFT: Images -->
-      <!-- LEFT: Images -->
-<div class="md:col-span-5">
-  <!-- Main gallery -->
-
-  <!-- Breadcrumbs -->
-<nav aria-label="Breadcrumb" class="mb-3">
-  <ol class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-    <li>
-      <NuxtLink :to="localePath('/')" class="hover:text-[#07B6C6]">{{ t('common.home') }}</NuxtLink>
-    </li>
-
-    <li class="opacity-60">/</li>
-
-    <li>
-      <button
-        v-if="deptName"
-        type="button"
-        @click="goDept"
-        class="hover:text-[#07B6C6] font-medium"
-      >
-        {{ deptName }}
-      </button>
-      <span v-else class="text-slate-400">{{ t('common.department') }}</span>
-    </li>
-
-    <template v-if="subName">
-      <li class="opacity-60">/</li>
-      <li>
-        <button
-          type="button"
-          @click="goSub"
-          class="hover:text-[#07B6C6] font-medium"
-        >
-          {{ subName }}
-        </button>
-      </li>
-    </template>
-
-    <template v-if="subSubName">
-      <li class="opacity-60">/</li>
-      <li>
-        <button
-          type="button"
-          @click="goSubSub"
-          class="text-slate-900 font-semibold hover:text-[#07B6C6]"
-        >
-          {{ subSubName }}
-        </button>
-      </li>
-    </template>
-  </ol>
-</nav>
-
-  <div class="relative group">
-    <Swiper
-      :slides-per-view="1"
-      :space-between="16"
-      :onSwiper="onSwiper"
-      :onSlideChange="onSlideChange"
-      class="overflow-hidden rounded-2xl ring-1 ring-slate-200/70 shadow-sm bg-white"
-    >
-      <SwiperSlide
-        v-for="(img, i) in (product?.images || [])"
-        :key="i"
-        @click="openLightbox(i)"
-        class="bg-white cursor-zoom-in"
-      >
-        <div class="aspect-[4/3] md:aspect-[5/4] flex items-center justify-center bg-slate-50">
-          <StorefrontImage :width="900" :height="900" sizes="xs:90vw sm:90vw md:45vw lg:600px"
-            :src="`${$r2Url}/${img.Image_Path}`"
-            :alt="productName(product) || 'Product image'"
-            class="block max-h-[420px] w-auto object-contain transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-            :loading="i === 0 ? 'eager' : 'lazy'" :fetchpriority="i === 0 ? 'high' : 'auto'"
-             
-          />
-        </div>
-      </SwiperSlide>
-    </Swiper>
-
-    <!-- Custom nav -->
-    <button
-      type="button"
-      @click="prevSlide"
-      class="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/90 shadow ring-1 ring-slate-200
-             opacity-0 group-hover:opacity-100 transition focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
-      aria-label="Previous image"
-    >
-      ‹
-    </button>
-    <button
-      type="button"
-      @click="nextSlide"
-      class="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/90 shadow ring-1 ring-slate-200
-             opacity-0 group-hover:opacity-100 transition focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
-      aria-label="Next image"
-    >
-      ›
-    </button>
-
-    <!-- Counter badge -->
-    <div
-      v-if="product?.images?.length"
-      class="absolute bottom-2 right-2 rounded-full bg-slate-900/70 text-white text-xs px-2 py-0.5"
-    >
-      {{ (activeIndex + 1) }} / {{ product.images.length }}
-    </div>
-  </div>
-
-  <!-- Thumbnails -->
-  <div v-if="product?.images?.length" class="mt-3 flex gap-2 overflow-x-auto pb-1">
-    <button
-      v-for="(img, i) in product.images"
-      :key="`thumb-${i}`"
-      type="button"
-      @click="goToSlide(i)"
-      class="shrink-0 w-16 h-16 md:w-18 md:h-18 rounded-lg overflow-hidden ring-2 transition
-             focus:outline-none"
-      :class="i === activeIndex
-        ? 'ring-[#2f5fb6] shadow-sm'
-        : 'ring-slate-200 hover:ring-[#07B6C6]'"
-      :title="`Preview ${i+1}`"
-    >
-      <StorefrontImage :width="144" :height="144" sizes="72px"
-        :src="`${$r2Url}/${img.Image_Path}`"
-        :alt="`Thumbnail ${i+1}`"
-        class="w-full h-full object-cover"
-        loading="lazy"
-        decoding="async"
-      />
-    </button>
-  </div>
-
-  <!-- Lightbox -->
-  <VueEasyLightbox
-    :visible="visible"
-    :imgs="product?.images ? product.images.map((img: { Image_Path: any }) => `${$r2Url}/${img.Image_Path}`) : []"
-    :index="index"
-    @hide="visible = false"
-  />
-</div>
-
-
-      <!-- RIGHT: Content -->
-      <div class="md:col-span-7 grid grid-cols-1 md:grid-cols-7 gap-6">
-
-        <!-- Product info -->
-        <div class="md:col-span-4 space-y-3">
-          <div class="inline-flex items-center gap-2 text-xs text-slate-500">
-            <span class="inline-flex items-center gap-1 rounded-md ring-1 ring-emerald-200 bg-emerald-50 text-emerald-700 px-2 py-0.5">
-              {{ t('product.industrialSupply') }}
-            </span>
-            <span>{{ t('product.code') }}: <span class="font-medium text-slate-700">{{ product?.Inhouse_Barcode_Source }}</span></span>
-          </div>
-
-          <h1 class="text-2xl md:text-3xl font-semibold text-slate-900 leading-snug">
-            {{ productName(product) }}
-          </h1>
-
-          <!-- Meta (ratings/availability placeholders) -->
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <div class="flex items-center gap-2" :aria-label="ratingDisplay.label">
-              <div class="flex items-center text-amber-500" aria-hidden="true">
-                <span
-                  v-for="(state, starIndex) in ratingStars"
-                  :key="`rating-star-${starIndex}`"
-                  :class="state === 'empty' ? 'text-slate-300' : 'text-amber-500'"
-                >
-                  ★
-                </span>
-              </div>
-              <span class="font-medium text-slate-700">{{ t('product.ratingSummary', { average: ratingDisplay.average }) }}</span>
-              <span class="text-slate-500">{{ t('product.reviewsCount', { count: ratingDisplay.count }) }}</span>
-            </div>
-             
-            <div class="text-emerald-600 font-medium" v-if="Number(product?.Product_Stock ?? 0) > 0">{{ t('product.unitsAvailable', { count: product?.Product_Stock ?? 0 }) }}</div>
-            <div class="text-rose-600 font-medium" v-else>{{ t('product.outOfStock') }}</div>
-          </div>
-
-          <!-- Small feature bullets (optional) -->
-           <!-- Quick spec chips (aligned) -->
-            <div class="mt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-              <div
-                v-for="(item, idx) in normalizedIsActive"
-                :key="idx"
-                class="rounded-lg bg-white ring-1 ring-slate-200 px-3 py-2 min-h-[56px]
-                      flex flex-col justify-center"
-                :class="!item.value ? 'opacity-70' : ''"
-              >
-                <div
-                  class="text-[11px] uppercase tracking-wide text-slate-500 truncate"
-                  :title="item.label"
-                >
-                  {{ item.label }}
-                </div>
-                <div
-                  class="text-[13px] font-semibold text-slate-900 truncate"
-                  :title="item.value || '—'"
-                >
-                  {{ item.value || '—' }}
-                </div>
-              </div>
-
-              <!-- Optional empty state -->
-              <div
-                v-if="(!normalizedIsActive || !normalizedIsActive.length)"
-                class="col-span-full text-sm text-slate-500"
-              >
-                {{ t('product.noFeatureInfo') }}
-              </div>
-            </div>
-
-          <!-- Bulk pricing tiers -->
-          <div v-if="bulkTiers.length" class="mt-4 rounded-xl ring-1 ring-cyan-200 bg-cyan-50/40 p-4">
-            <h2 class="text-sm font-semibold text-slate-900">{{ t('product.bulkPricing') }}</h2>
-            <div class="mt-2 overflow-x-auto">
-              <table class="w-full text-sm">
-                <thead>
-                  <tr class="text-left text-[11px] uppercase tracking-wide text-slate-500">
-                    <th class="py-1.5 pr-3 font-medium">{{ t('product.bulkQtyRange') }}</th>
-                    <th class="py-1.5 font-medium">{{ t('product.bulkUnitPrice') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr
-                    v-for="(tier, tierIndex) in bulkTiers"
-                    :key="`bulk-tier-${tierIndex}`"
-                    class="border-t border-cyan-100"
-                    :class="activeBulkTier && activeBulkTier.min_qty === tier.min_qty
-                      ? 'font-semibold text-cyan-800'
-                      : 'text-slate-700'"
-                  >
-                    <td class="py-1.5 pr-3">{{ formatBulkTierRange(tier) }}</td>
-                    <td class="py-1.5">{{ t('common.omr') }} {{ Number(tier.unit_price).toFixed(3) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Purchase card -->
-        <div class="md:col-span-3">
-          <div class="w-full md:sticky md:top-6 rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-            <!-- Desktop price -->
-            <div class="hidden md:block">
-              <div class="text-xs font-medium text-slate-500 mb-1">{{ t('product.webPrice') }}</div>
-              <div class="text-[28px] leading-8 font-bold text-emerald-600">
-                {{ t('common.omr') }} {{ productFinalPrice.toFixed(3) }}
-                <span class="text-sm font-normal text-slate-500">/ {{ t('product.each') }}</span>
-              </div>
-              <div v-if="productHasDiscount" class="mt-1 flex flex-wrap items-center gap-2">
-                <span class="text-sm text-slate-400 line-through">{{ t('common.omr') }} {{ productOriginalPrice.toFixed(3) }}</span>
-                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                  {{ t('listing.saveAmount', { amount: productUnitDiscount.toFixed(3) }) }}
-                </span>
-              </div>
-            </div>
-
-            <fieldset v-if="sellerOffers.length" class="my-4 rounded-xl border border-slate-200 p-3">
-              <legend class="px-1 text-sm font-semibold">{{ locale === 'ar' ? 'اختر البائع' : 'Choose a seller' }}</legend>
-              <label v-for="offer in sellerOffers" :key="offer.vendor_offer_id ?? 'own'" class="flex items-center gap-3 rounded-lg p-2 hover:bg-slate-50">
-                <input :disabled="offerLoading" type="radio" name="seller-offer" :checked="(product?.Vendor_Offer_Id ?? null) === offer.vendor_offer_id"
-                  @change="router.replace({ path: route.path, query: { ...route.query, vendor_offer_id: offer.vendor_offer_id || undefined } })" />
-                <span class="flex-1">{{ offer.seller_name }}</span>
-                <span class="font-semibold">{{ t('common.omr') }} {{ Number(offer.price).toFixed(3) }}</span>
-                <span class="text-xs text-slate-500">{{ offer.stock > 0 ? (locale === 'ar' ? 'متوفر' : 'In stock') : (locale === 'ar' ? 'غير متوفر' : 'Out of stock') }}</span>
-              </label>
-            </fieldset>
-            <!-- Mobile compact row -->
-            <div class="md:hidden">
-              <div class="flex items-center justify-between text-sm">
-                <div>
-                  <div class="text-slate-500">{{ t('product.price') }}</div>
-                  <div class="text-emerald-600 font-semibold">
-                    {{ t('common.omr') }} {{ productFinalPrice.toFixed(3) }}
-                    <span class="text-xs text-slate-500 font-normal">/ {{ t('product.each') }}</span>
-                  </div>
-                  <div v-if="productHasDiscount" class="text-xs text-slate-400 line-through">
-                    {{ t('common.omr') }} {{ productOriginalPrice.toFixed(3) }}
-                  </div>
-                </div>
-                <div>
-                  <div class="text-slate-500">{{ t('product.subTotal') }}</div>
-                  <div class="font-semibold">
-                    {{ (effectiveUnitPrice * (quantity || 1)).toFixed(3) }}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Qty -->
-            <div class="mt-4">
-              <label class="text-sm font-semibold block mb-1 text-slate-700">{{ t('product.quantity') }}</label>
-              <div class="flex items-center gap-2">
-                <button
-                  @click="decrementQty()"
-                  class="h-9 w-9 flex items-center justify-center rounded-lg bg-slate-100 border border-slate-300 hover:bg-slate-200"
-                  aria-label="Decrease quantity"
-                >−</button>
-                <input
-                  type="number"
-                  v-model.number="quantity"
-                  min="1"
-                  class="w-20 h-9 border border-slate-300 text-center rounded-lg text-sm focus:ring-2 focus:ring-[#00bfa5] focus:outline-none"
-                   disabled
-                   />
-                <button
-                  @click="incrementQty()"
-                  class="h-9 w-9 flex items-center justify-center rounded-lg bg-slate-100 border border-slate-300 hover:bg-slate-200"
-                  aria-label="Increase quantity"
-                >+</button>
-              </div>
-              <!-- Live bulk-tier hint -->
-              <p v-if="activeBulkTier" class="mt-2 text-xs font-semibold text-cyan-700">
-                {{ t('product.bulkApplied', { price: Number(activeBulkTier.unit_price).toFixed(3) }) }}
-              </p>
-            </div>
-
-
-            <!-- Favorite button -->
-              <button
-                type="button"
-                @click="toggleFavorite"
-                :disabled="favBusy"
-                class="mt-3 inline-flex items-center justify-center gap-2 w-full
-                      rounded-xl ring-1 ring-slate-200 bg-white hover:bg-rose-50
-                      text-sm font-medium text-slate-700 px-3 py-2 transition
-                      disabled:opacity-60"
-                :aria-pressed="isFavorited"
-              >
-                <!-- Heart icon (animated) -->
-                <span class="relative inline-flex">
-                  <!-- filled when favorited -->
-                  <svg v-if="isFavorited" class="h-5 w-5 text-rose-500 transition-transform duration-150 scale-110"
-                      viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M11.99 21s-6.72-4.35-9.54-7.17A6.37 6.37 0 0 1 3 3.88a5 5 0 0 1 7.07 0l1.92 1.93 1.93-1.93A5 5 0 0 1 21 3.88a6.37 6.37 0 0 1 .55 9.95C18.73 16.65 12 21 11.99 21z"/>
-                  </svg>
-                  <!-- outline when not favorited -->
-                  <svg v-else class="h-5 w-5 text-rose-500 transition-transform duration-150 group-hover:scale-110"
-                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <path d="M12 21s-6.5-4.4-9.3-7.2A6.3 6.3 0 0 1 3 4a5 5 0 0 1 7.1 0L12 5.9 13.9 4A5 5 0 0 1 21 4a6.3 6.3 0 0 1 .3 9.8C18.5 16.6 12 21 12 21z"/>
-                  </svg>
-                  <!-- subtle ping when adding -->
-                  <span v-if="favBusy" class="absolute inset-0 rounded-full animate-ping bg-rose-400/40"></span>
-                </span>
-
-                <span>{{ isFavorited ? t('product.favorited') : t('product.addToFavorites') }}</span>
-              </button>
-
-
-            <!-- Add to cart -->
+        <template v-if="subName">
+          <li aria-hidden="true" class="text-slate-400">/</li>
+          <li>
             <button
-              v-if="!isOutOfStock"
-              :disabled="offerLoading"
-              @click="addToCart"
-              class="mt-4 w-full bg-gradient-to-r from-[#00bfa5] to-[#00e676] hover:from-[#00a388] hover:to-[#00c853]
-                     text-white text-sm font-semibold py-2.5 rounded-xl shadow transition"
-            >
-              {{ t('product.addToCart') }}
-            </button>
-
-            <button
-              v-else
               type="button"
-              :disabled="backInStockBusy"
-              @click="requestBackInStockAlert"
-              class="mt-4 w-full rounded-xl bg-cyan-700 px-3 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-cyan-800 disabled:opacity-60"
+              @click="goSub"
+              class="text-start hover:text-[#2f5fb6] font-medium"
             >
-              {{ backInStockBusy ? t('product.savingAlert') : t('product.notifyWhenAvailable') }}
+              {{ subName }}
             </button>
-            <p v-if="backInStockMessage" class="mt-2 text-xs text-slate-600">{{ backInStockMessage }}</p>
+          </li>
+        </template>
 
-            <!-- Trust signals -->
-            <div class="mt-4 space-y-2 text-xs text-slate-600">
-              <div class="flex items-center gap-2">
-                <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l9 4v6c0 5-3.8 9.7-9 11-5.2-1.3-9-6-9-11V5l9-4z"/></svg>
-                {{ t('product.secureCheckout') }}
-              </div>
-              <div class="flex items-center gap-2">
-                <svg class="h-4 w-4 text-cyan-600" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h12v2H3v-2z"/></svg>
-                {{ t('product.fastDispatch') }}
-              </div>
-              <!-- <div class="flex items-center gap-2">
-                <svg class="h-4 w-4 text-slate-500" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7a5 5 0 015 5v4h3v2H4v-2h3v-4a5 5 0 015-5z"/></svg>
-                7-day returns on unused items
-              </div> -->
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Features -->
-      <div class="md:col-span-12 mt-8">
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.specifications') }}</h2>
-          <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-slate-700">
-            <div
-              v-for="(feature, i) in (features || [])"
-              :key="i"
-              class="rounded-lg bg-slate-50/60 ring-1 ring-slate-200 px-3 py-2"
+        <template v-if="subSubName">
+          <li aria-hidden="true" class="text-slate-400">/</li>
+          <li>
+            <button
+              type="button"
+              @click="goSubSub"
+              class="text-slate-900 font-semibold text-start hover:text-[#2f5fb6]"
             >
-              <div class="text-slate-600 text-xs uppercase tracking-wide mb-1">{{ field(feature.description, 'Product_Specification_Description_Name') }}</div>
-              <div class="font-medium">
-                {{ field(feature.spec_value, 'value') }}
-              </div>
+              {{ subSubName }}
+            </button>
+          </li>
+        </template>
+      </ol>
+    </nav>
+
+    <div v-if="!product" role="status" class="py-20 text-center text-slate-600">{{ t('common.loading') }}</div>
+    <div v-else class="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_19rem]">
+      <div class="min-w-0">
+        <div v-if="product?.images?.length" class="relative">
+          <Swiper
+            :slides-per-view="1"
+            :space-between="16"
+            :onSwiper="onSwiper"
+            :onSlideChange="onSlideChange"
+            class="overflow-hidden rounded-xl border border-slate-200 bg-white"
+          >
+            <SwiperSlide
+              v-for="(img, i) in (product?.images || [])"
+              :key="i"
+              class="bg-white">
+              <button type="button" @click="openLightbox(i)" :tabindex="i === activeIndex ? 0 : -1"
+                class="group flex aspect-[4/3] w-full cursor-zoom-in items-center justify-center p-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f5fb6] md:aspect-square">
+                <StorefrontImage :width="900" :height="900" sizes="xs:90vw sm:90vw md:45vw lg:600px"
+                  :src="`${$r2Url}/${img.Image_Path}`"
+                  :alt="productName(product) || 'Product image'"
+                  class="block h-full w-full object-contain transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
+                  :loading="i === 0 ? 'eager' : 'lazy'" :fetchpriority="i === 0 ? 'high' : 'auto'"
+
+                />
+              </button>
+            </SwiperSlide>
+          </Swiper>
+          <template v-if="product.images.length > 1">
+            <button
+              type="button"
+              @click="prevSlide"
+              class="absolute start-2 top-1/2 -translate-y-1/2 z-10 size-11 text-2xl rounded-full bg-white/90 shadow ring-1 ring-slate-200
+                     hover:text-[#2f5fb6] transition focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
+              :aria-label="locale === 'ar' ? 'الصورة السابقة' : 'Previous image'"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              @click="nextSlide"
+              class="absolute end-2 top-1/2 -translate-y-1/2 z-10 size-11 text-2xl rounded-full bg-white/90 shadow ring-1 ring-slate-200
+                     hover:text-[#2f5fb6] transition focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
+              :aria-label="locale === 'ar' ? 'الصورة التالية' : 'Next image'"
+            >
+              ›
+            </button>
+
+            <div
+              dir="ltr"
+              class="absolute bottom-3 right-3 z-10 rounded-full bg-slate-900/70 text-white text-xs px-2 py-0.5"
+            >
+              {{ (activeIndex + 1) }} / {{ product.images.length }}
             </div>
-            <div v-if="!features || features.length === 0" class="text-slate-500">
-              {{ t('product.noFeatureInfo') }}
+          </template>
+        </div>
+        <div v-else class="flex aspect-[4/3] items-center justify-center rounded-xl border border-slate-200 bg-white md:aspect-square">
+          <img src="/images/image-placeholder.svg" :alt="productName(product)" class="h-full w-full object-contain p-8" />
+        </div>
+        <!-- Thumbnails -->
+        <div v-if="product && product.images?.length > 1" class="mt-2 flex gap-3 overflow-x-auto p-1">
+          <button
+            v-for="(img, i) in product.images"
+            :key="`thumb-${i}`"
+            type="button"
+            @click="goToSlide(i)"
+            class="shrink-0 w-16 h-16 md:w-18 md:h-18 rounded-lg overflow-hidden ring-2 transition
+                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f5fb6]"
+            :class="i === activeIndex
+              ? 'ring-[#2f5fb6] shadow-sm'
+              : 'ring-slate-200 hover:ring-[#07B6C6]'"
+            :aria-pressed="i === activeIndex"
+          >
+            <StorefrontImage :width="144" :height="144" sizes="72px"
+              :src="`${$r2Url}/${img.Image_Path}`"
+              :alt="(locale === 'ar' ? 'صورة ' : 'Thumbnail ') + (i + 1)"
+              class="w-full h-full object-contain"
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+        </div>
+
+        <!-- Lightbox -->
+        <VueEasyLightbox
+          :visible="visible"
+          :imgs="product?.images ? product.images.map((img: { Image_Path: any }) => `${$r2Url}/${img.Image_Path}`) : []"
+          :index="index"
+          @hide="visible = false"
+        />
+      </div>
+
+      <div class="min-w-0 space-y-4">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1 rounded-md bg-blue-50 font-semibold text-[#2f5fb6] px-2 py-1">
+            {{ t('product.industrialSupply') }}
+          </span>
+          <span v-if="product?.Inhouse_Barcode_Source">{{ t('product.code') }}: <span class="font-medium text-slate-700">{{ product?.Inhouse_Barcode_Source }}</span></span>
+        </div>
+
+        <h1 class="text-2xl md:text-3xl font-bold text-slate-900 leading-tight">
+          {{ productName(product) }}
+        </h1>
+        <p v-if="productText(product) && productText(product) !== productName(product)"
+          class="whitespace-pre-line text-sm leading-6 text-slate-600">{{ productText(product) }}</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div class="flex flex-wrap items-center gap-2" :aria-label="ratingDisplay.label">
+            <div class="flex items-center text-amber-500" aria-hidden="true">
+              <span
+                v-for="(state, starIndex) in ratingStars"
+                :key="`rating-star-${starIndex}`"
+                :class="state === 'empty' ? 'text-slate-300' : 'text-amber-500'"
+              >
+                ★
+              </span>
+            </div>
+            <span class="font-medium text-slate-700">{{ t('product.ratingSummary', { average: ratingDisplay.average }) }}</span>
+            <span class="text-slate-500">{{ t('product.reviewsCount', { count: ratingDisplay.count }) }}</span>
+          </div>
+
+          <div class="text-emerald-700 font-semibold" v-if="Number(product?.Product_Stock ?? 0) > 0">{{ t('product.unitsAvailable', { count: product?.Product_Stock ?? 0 }) }}</div>
+          <div class="text-rose-600 font-medium" v-else>{{ t('product.outOfStock') }}</div>
+        </div>
+        <div v-if="normalizedIsActive.length" class="grid grid-cols-2 gap-2">
+          <div
+            v-for="(item, idx) in normalizedIsActive"
+            :key="idx"
+            class="rounded-lg bg-white ring-1 ring-slate-200 px-3 py-2 min-h-[56px]
+                  flex flex-col justify-center"
+            :class="!item.value ? 'opacity-70' : ''"
+          >
+            <div
+              class="text-xs text-slate-500"
+              :title="item.label"
+            >
+              {{ item.label }}
+            </div>
+            <div
+              class="text-sm font-semibold text-slate-900"
+              :title="item.value || '—'"
+            >
+              {{ item.value || '—' }}
+            </div>
+          </div>
+
+        </div>
+        <!-- Bulk pricing tiers -->
+        <div v-if="bulkTiers.length" class="mt-4 rounded-xl ring-1 ring-cyan-200 bg-cyan-50/40 p-4">
+          <h2 class="text-sm font-semibold text-slate-900">{{ t('product.bulkPricing') }}</h2>
+          <div class="mt-2 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-start text-[11px] uppercase tracking-wide text-slate-500">
+                  <th class="py-1.5 pe-3 font-medium">{{ t('product.bulkQtyRange') }}</th>
+                  <th class="py-1.5 font-medium">{{ t('product.bulkUnitPrice') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(tier, tierIndex) in bulkTiers"
+                  :key="`bulk-tier-${tierIndex}`"
+                  class="border-t border-cyan-100"
+                  :class="activeBulkTier && activeBulkTier.min_qty === tier.min_qty
+                    ? 'font-semibold text-cyan-800'
+                    : 'text-slate-700'"
+                >
+                  <td class="py-1.5 pe-3">{{ formatBulkTierRange(tier) }}</td>
+                  <td class="py-1.5">{{ t('common.omr') }} {{ Number(tier.unit_price).toFixed(3) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <aside class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 md:col-span-full md:grid md:grid-cols-2 md:gap-x-6 md:p-5 xl:col-span-1 xl:block">
+        <div>
+          <div class="text-xs font-medium text-slate-500 mb-1">{{ t('product.webPrice') }}</div>
+          <div class="text-2xl font-bold tabular-nums text-[#2f5fb6]">
+            {{ t('common.omr') }} {{ productFinalPrice.toFixed(3) }}
+            <span class="text-sm font-normal text-slate-500">/ {{ t('product.each') }}</span>
+          </div>
+          <div v-if="productHasDiscount" class="mt-1 flex flex-wrap items-center gap-2">
+            <span class="text-sm text-slate-500 line-through">{{ t('common.omr') }} {{ productOriginalPrice.toFixed(3) }}</span>
+            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+              {{ t('listing.saveAmount', { amount: productUnitDiscount.toFixed(3) }) }}
+            </span>
+          </div>
+          <fieldset v-if="sellerOffers.length" class="mt-4 min-w-0 space-y-2">
+            <legend class="px-1 text-sm font-semibold">{{ locale === 'ar' ? 'اختر البائع' : 'Choose a seller' }}</legend>
+            <label v-for="offer in sellerOffers" :key="offer.vendor_offer_id ?? 'own'" class="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg border border-slate-200 p-2 text-sm hover:bg-slate-50 has-[:checked]:border-[#2f5fb6] has-[:checked]:bg-blue-50">
+              <input :disabled="offerLoading" class="row-span-3 size-4 accent-[#2f5fb6]" type="radio" name="seller-offer" :checked="(product?.Vendor_Offer_Id ?? null) === offer.vendor_offer_id"
+                @change="router.replace({ path: route.path, query: { ...route.query, vendor_offer_id: offer.vendor_offer_id || undefined } })" />
+              <span class="font-medium">{{ offer.seller_name }}</span>
+              <span class="font-semibold">{{ t('common.omr') }} {{ Number(offer.price).toFixed(3) }}</span>
+              <span class="text-xs text-slate-500">{{ offer.stock > 0 ? (locale === 'ar' ? 'متوفر' : 'In stock') : (locale === 'ar' ? 'غير متوفر' : 'Out of stock') }}</span>
+            </label>
+          </fieldset>
+        </div>
+        <div class="mt-4 min-w-0 md:mt-0 xl:mt-4">
+          <label for="product-quantity" class="text-sm font-semibold block mb-1 text-slate-700">{{ t('product.quantity') }}</label>
+          <div class="flex items-center gap-2">
+            <button
+              @click="decrementQty()"
+              class="size-11 shrink-0 flex items-center justify-center rounded-lg bg-slate-100 border border-slate-300 hover:bg-slate-200"
+              :aria-label="locale === 'ar' ? 'تقليل الكمية' : 'Decrease quantity'"
+            >−</button>
+            <input
+              id="product-quantity" type="number"
+              v-model.number="quantity"
+              min="1"
+              class="h-11 min-w-0 flex-1 border border-slate-300 text-center rounded-lg text-sm focus:ring-2 focus:ring-[#00bfa5] focus:outline-none"
+               disabled
+               />
+            <button
+              @click="incrementQty()"
+              class="size-11 shrink-0 flex items-center justify-center rounded-lg bg-slate-100 border border-slate-300 hover:bg-slate-200"
+              :aria-label="locale === 'ar' ? 'زيادة الكمية' : 'Increase quantity'"
+            >+</button>
+          </div>
+          <!-- Live bulk-tier hint -->
+          <p v-if="activeBulkTier" class="mt-2 text-xs font-semibold text-cyan-700">
+            {{ t('product.bulkApplied', { price: Number(activeBulkTier.unit_price).toFixed(3) }) }}
+          </p>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-1 text-sm" aria-live="polite">
+            <span class="text-slate-600">{{ t('product.subTotal') }}</span>
+            <strong class="tabular-nums">{{ t('common.omr') }} {{ (effectiveUnitPrice * (quantity || 1)).toFixed(3) }}</strong>
+          </div>
+          <!-- Add to cart -->
+          <button
+            v-if="!isOutOfStock"
+            :disabled="offerLoading"
+            @click="addToCart"
+            class="mt-4 w-full min-h-12 bg-[#2f5fb6] hover:bg-[#254b92] disabled:opacity-60
+                   text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition"
+          >
+            {{ t('product.addToCart') }}
+          </button>
+
+          <button
+            v-else
+            type="button"
+            :disabled="backInStockBusy"
+            @click="requestBackInStockAlert"
+            class="mt-4 w-full min-h-12 rounded-lg bg-[#2f5fb6] px-3 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-[#254b92] disabled:opacity-60"
+          >
+            {{ backInStockBusy ? t('product.savingAlert') : t('product.notifyWhenAvailable') }}
+          </button>
+          <p role="status" v-if="backInStockMessage" class="mt-2 text-xs text-slate-600">{{ backInStockMessage }}</p>
+          <!-- Favorite button -->
+            <button
+              type="button"
+              @click="toggleFavorite"
+              :disabled="favBusy"
+              class="mt-3 min-h-11 inline-flex items-center justify-center gap-2 w-full
+                    rounded-lg ring-1 ring-slate-200 bg-white hover:bg-rose-50
+                    text-sm font-medium text-slate-700 px-3 py-2 transition
+                    disabled:opacity-60"
+              :aria-pressed="isFavorited"
+            >
+              <!-- Heart icon (animated) -->
+              <span class="relative inline-flex">
+                <!-- filled when favorited -->
+                <svg v-if="isFavorited" class="h-5 w-5 text-rose-500 transition-transform duration-150 scale-110"
+                    viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M11.99 21s-6.72-4.35-9.54-7.17A6.37 6.37 0 0 1 3 3.88a5 5 0 0 1 7.07 0l1.92 1.93 1.93-1.93A5 5 0 0 1 21 3.88a6.37 6.37 0 0 1 .55 9.95C18.73 16.65 12 21 11.99 21z"/>
+                </svg>
+                <!-- outline when not favorited -->
+                <svg v-else class="h-5 w-5 text-rose-500 transition-transform duration-150 group-hover:scale-110"
+                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                  <path d="M12 21s-6.5-4.4-9.3-7.2A6.3 6.3 0 0 1 3 4a5 5 0 0 1 7.1 0L12 5.9 13.9 4A5 5 0 0 1 21 4a6.3 6.3 0 0 1 .3 9.8C18.5 16.6 12 21 12 21z"/>
+                </svg>
+                <!-- subtle ping when adding -->
+                <span v-if="favBusy" class="absolute inset-0 rounded-full animate-ping bg-rose-400/40"></span>
+              </span>
+
+              <span>{{ isFavorited ? t('product.favorited') : t('product.addToFavorites') }}</span>
+            </button>
+          <!-- Trust signals -->
+          <div class="mt-4 space-y-2 text-xs text-slate-600">
+            <div class="flex items-center gap-2">
+              <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l9 4v6c0 5-3.8 9.7-9 11-5.2-1.3-9-6-9-11V5l9-4z"/></svg>
+              {{ t('product.secureCheckout') }}
+            </div>
+            <div class="flex items-center gap-2">
+              <svg class="h-4 w-4 text-cyan-600" viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h12v2H3v-2z"/></svg>
+              {{ t('product.fastDispatch') }}
             </div>
           </div>
         </div>
-      </div>
+      </aside>
+    </div>
 
-      <div v-if="relatedProducts.length || recentlyViewedProducts.length" class="md:col-span-12 mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section v-if="relatedProducts.length" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div class="flex items-center justify-between gap-3">
+    <div v-if="product" class="mt-6 space-y-6">
+      <div class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+        <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.specifications') }}</h2>
+        <div class="mt-4 grid gap-x-6 text-sm text-slate-700 md:grid-cols-2">
+          <div
+            v-for="(feature, i) in (features || [])"
+            :key="i"
+            class="grid grid-cols-2 gap-3 border-t border-slate-200 py-3"
+          >
+            <div class="text-slate-600">{{ field(feature.description, 'Product_Specification_Description_Name') }}</div>
+            <div class="font-semibold text-slate-900">
+              {{ field(feature.spec_value, 'value') }}
+            </div>
+          </div>
+          <div v-if="!features || features.length === 0" class="text-slate-500">
+            {{ t('product.noFeatureInfo') }}
+          </div>
+        </div>
+      </div>
+      <div v-if="relatedProducts.length || recentlyViewedProducts.length" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section v-if="relatedProducts.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.relatedProducts') }}</h2>
-            <NuxtLink v-if="subSub?.Slug" :to="`/departments/${subSub.Slug}`" class="text-sm font-semibold text-cyan-700 hover:text-cyan-900">
+            <NuxtLink v-if="subSub?.Slug" :to="localePath(`/departments/${subSub.Slug}`)" class="text-sm font-semibold text-cyan-700 hover:text-cyan-900">
               {{ t('common.viewAll') }}
             </NuxtLink>
           </div>
@@ -1131,7 +1045,7 @@ watch(slug, async (nextSlug, previousSlug) => {
               v-for="item in relatedProducts"
               :key="`related-${item.id}`"
               type="button"
-              class="group flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-left transition hover:border-cyan-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              class="group flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-start transition hover:border-cyan-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
               :aria-label="t('listing.viewProduct', { name: productName(item) })"
               @click="openProductCard(item)"
             >
@@ -1146,7 +1060,7 @@ watch(slug, async (nextSlug, previousSlug) => {
               </div>
               <div class="min-w-0">
                 <div class="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-cyan-800">{{ productName(item) }}</div>
-                <div class="mt-1 text-sm font-semibold text-emerald-600">{{ productCardPrice(item).toFixed(3) }} {{ t('common.omr') }}</div>
+                <div class="mt-1 text-sm font-semibold text-[#2f5fb6]">{{ productCardPrice(item).toFixed(3) }} {{ t('common.omr') }}</div>
                 <div class="mt-1 text-xs text-slate-500" :aria-label="formatRatingSummary(item.review_summary).label">
                   ★ {{ formatRatingSummary(item.review_summary).average }} ({{ formatRatingSummary(item.review_summary).count }})
                 </div>
@@ -1155,14 +1069,14 @@ watch(slug, async (nextSlug, previousSlug) => {
           </div>
         </section>
 
-        <section v-if="recentlyViewedProducts.length" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section v-if="recentlyViewedProducts.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.recentlyViewed') }}</h2>
           <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
               v-for="item in recentlyViewedProducts"
               :key="`recent-${item.slug || item.id}`"
               type="button"
-              class="group flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-left transition hover:border-cyan-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+              class="group flex gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-start transition hover:border-cyan-300 hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
               :aria-label="t('listing.viewProduct', { name: productName(item) })"
               @click="openProductCard(item)"
             >
@@ -1177,21 +1091,21 @@ watch(slug, async (nextSlug, previousSlug) => {
               </div>
               <div class="min-w-0">
                 <div class="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-cyan-800">{{ productName(item) }}</div>
-                <div class="mt-1 text-sm font-semibold text-emerald-600">{{ productCardPrice(item).toFixed(3) }} {{ t('common.omr') }}</div>
+                <div class="mt-1 text-sm font-semibold text-[#2f5fb6]">{{ productCardPrice(item).toFixed(3) }} {{ t('common.omr') }}</div>
               </div>
             </button>
           </div>
         </section>
       </div>
 
-      <div class="md:col-span-12 mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div class="flex items-start justify-between gap-3">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.reviews') }}</h2>
               <p class="mt-1 text-sm text-slate-600">{{ ratingDisplay.label }}</p>
             </div>
-            <div class="text-right">
+            <div class="text-end">
               <div class="text-2xl font-bold text-amber-600">{{ ratingDisplay.average }}</div>
               <div class="flex text-amber-500" aria-hidden="true">
                 <span v-for="(state, starIndex) in ratingStars" :key="`summary-star-${starIndex}`" :class="state === 'empty' ? 'text-slate-300' : 'text-amber-500'">★</span>
@@ -1222,7 +1136,7 @@ watch(slug, async (nextSlug, previousSlug) => {
                   {{ reply.Body }}
                 </div>
               </div>
-              <div class="mt-3 flex items-center gap-3 text-xs">
+              <div class="mt-3 flex flex-wrap items-center gap-3 text-xs">
                 <button type="button" class="font-medium text-cyan-700 hover:text-cyan-900" @click="markReviewHelpful(review)">
                   {{ t('product.helpful') }} ({{ review.Helpful_Count || 0 }})
                 </button>
@@ -1239,30 +1153,30 @@ watch(slug, async (nextSlug, previousSlug) => {
           <form class="mt-5 rounded-xl border border-slate-200 bg-white p-4" @submit.prevent="submitReview">
             <h3 class="font-semibold text-slate-900">{{ t('product.writeReview') }}</h3>
             <p v-if="!isAuthenticated" class="mt-2 text-sm text-slate-500">{{ t('product.loginForReviews') }}</p>
-            <div class="mt-3 grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-3">
+            <div class="mt-3 grid grid-cols-1 sm:grid-cols-[120px_minmax(0,1fr)] gap-3">
               <label class="text-sm font-medium text-slate-700">
                 {{ t('product.rating') }}
-                <select v-model.number="reviewForm.rating" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
+                <select v-model.number="reviewForm.rating" class="mt-1 min-w-0 w-full rounded-lg border border-slate-300 px-3 py-2">
                   <option v-for="rating in [5,4,3,2,1]" :key="rating" :value="rating">{{ rating }}</option>
                 </select>
               </label>
               <label class="text-sm font-medium text-slate-700">
                 {{ t('product.reviewTitle') }}
-                <input v-model.trim="reviewForm.title" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" maxlength="160" />
+                <input v-model.trim="reviewForm.title" class="mt-1 min-w-0 w-full rounded-lg border border-slate-300 px-3 py-2" maxlength="160" />
               </label>
             </div>
             <label class="mt-3 block text-sm font-medium text-slate-700">
               {{ t('product.reviewBody') }}
               <textarea v-model.trim="reviewForm.body" class="mt-1 min-h-28 w-full rounded-lg border border-slate-300 px-3 py-2" required minlength="5"></textarea>
             </label>
-            <button type="submit" :disabled="reviewBusy || !isAuthenticated" class="mt-3 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60">
+            <button type="submit" :disabled="reviewBusy || !isAuthenticated" class="mt-3 rounded-lg min-h-11 bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#254b92] disabled:opacity-60">
               {{ reviewBusy ? t('common.loading') : t('product.submitReview') }}
             </button>
             <p v-if="reviewMessage" class="mt-2 text-sm text-slate-600">{{ reviewMessage }}</p>
           </form>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.questions') }}</h2>
           <div class="mt-5 space-y-4">
             <article v-for="question in questions" :key="question.id" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
@@ -1274,7 +1188,7 @@ watch(slug, async (nextSlug, previousSlug) => {
                   {{ answer.Body }}
                 </div>
               </div>
-              <div class="mt-3 flex items-center gap-3 text-xs">
+              <div class="mt-3 flex flex-wrap items-center gap-3 text-xs">
                 <button type="button" class="font-medium text-cyan-700 hover:text-cyan-900" @click="markQuestionHelpful(question)">
                   {{ t('product.helpful') }} ({{ question.Helpful_Count || 0 }})
                 </button>
@@ -1295,19 +1209,13 @@ watch(slug, async (nextSlug, previousSlug) => {
               {{ t('product.questionBody') }}
               <textarea v-model.trim="questionForm.question" class="mt-1 min-h-28 w-full rounded-lg border border-slate-300 px-3 py-2" required minlength="5"></textarea>
             </label>
-            <button type="submit" :disabled="questionBusy || !isAuthenticated" class="mt-3 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60">
+            <button type="submit" :disabled="questionBusy || !isAuthenticated" class="mt-3 rounded-lg min-h-11 bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#254b92] disabled:opacity-60">
               {{ questionBusy ? t('common.loading') : t('product.submitQuestion') }}
             </button>
             <p v-if="questionMessage" class="mt-2 text-sm text-slate-600">{{ questionMessage }}</p>
           </form>
         </section>
       </div>
-
-    
-
     </div>
-  </div>
-  </section>
-
- 
+  </main>
 </template>

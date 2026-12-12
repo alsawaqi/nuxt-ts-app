@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 import { computed } from 'vue'
 import { useAsyncData, useNuxtApp, useRuntimeConfig } from '#imports'
 
@@ -18,7 +19,7 @@ type Slide = {
 
 const { $axios } = useNuxtApp() as any
 const config = useRuntimeConfig()
-const { field } = useStorefrontLocale()
+const { field, t } = useStorefrontLocale()
 
 const { data: sliderData, pending } = await useAsyncData<Slide[]>(
   'storefront-home-sliders',
@@ -33,6 +34,8 @@ const { data: sliderData, pending } = await useAsyncData<Slide[]>(
 )
 const slides = computed(() => sliderData.value || [])
 const loading = computed(() => pending.value)
+const reducedMotion = ref(false)
+onMounted(() => { reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches })
 
 const publicUploadsBase = () => String(config.public.uploadsUrl || '').replace(/\/+$/, '')
 
@@ -66,7 +69,7 @@ function normalizeSliderImagePath(value?: string | null) {
 }
 
 const img = (slide: Slide) => {
-  if (slide.image_available === false) return '/images/banners.jpg'
+  if (slide.image_available === false) return '/images/industrial-motor.webp'
   const base = publicUploadsBase()
   const path = normalizeSliderImagePath(slide.Image_Path || slide.image_url)
   if (!path) return ''
@@ -80,95 +83,91 @@ const slideButton = (slide: Slide) => field(slide, 'Button_Text')
 
 // Swiper (client-only)
 import { Swiper, SwiperSlide } from 'swiper/vue'
-import { Autoplay, Pagination } from 'swiper/modules'
+import { A11y, Autoplay, Pagination } from 'swiper/modules'
 import 'swiper/css'
 import 'swiper/css/pagination'
 </script>
 
 <template>
-  <section v-if="loading || slides.length" class="relative isolate overflow-hidden bg-slate-900">
-    <ClientOnly>
-      <Swiper
-        v-if="slides.length"
-        :modules="[Autoplay, Pagination]"
-        :loop="slides.length > 1"
-        :autoplay="slides.length > 1 ? { delay: 5000, disableOnInteraction: false } : false"
-        :pagination="slides.length > 1 ? { clickable: true } : false"
-        class="w-full"
-      >
+  <section class="relative isolate overflow-hidden bg-[#081e33]">
+    <ClientOnly v-if="slides.length">
+      <Swiper :modules="[A11y, Autoplay, Pagination]" :loop="slides.length > 1"
+        :autoplay="slides.length > 1 && !reducedMotion ? { delay: 6500, disableOnInteraction: true, pauseOnMouseEnter: true } : false"
+        :pagination="slides.length > 1 ? { clickable: true } : false">
         <SwiperSlide v-for="(s, index) in slides" :key="s.id">
-          <NuxtLink v-if="s.Link_Url" :to="s.Link_Url" class="relative block home-slide">
-            <StorefrontImage :src="img(s)" :width="1600" :height="600" sizes="xs:100vw sm:100vw md:100vw lg:100vw xl:1280px" fallback="/images/banners.jpg" :loading="index === 0 ? 'eager' : 'lazy'" :fetchpriority="index === 0 ? 'high' : 'auto'" class="w-full h-[220px] md:h-[300px] lg:h-[360px] object-cover" :alt="slideTitle(s) || 'Advertisement slider'" />
-            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-slate-950/88 via-slate-900/48 to-transparent"></div>
-            <div aria-hidden="true" class="absolute inset-0 hero-wash [mask-image:radial-gradient(80%_60%_at_20%_40%,black,transparent)] bg-[linear-gradient(to_right,#c2ff4a33,#22d3ee33_35%,transparent_70%)]"></div>
-            <div class="absolute inset-0 flex items-center">
-              <div class="max-w-screen-xl mx-auto w-full px-4">
-                <div class="max-w-xl">
-                  <h2 v-if="slideTitle(s)" class="text-white text-2xl md:text-3xl font-bold">
-                    {{ slideTitle(s) }}
-                  </h2>
-                  <p v-if="slideDescription(s)" class="text-white/85 mt-1 text-sm md:text-base">
-                    {{ slideDescription(s) }}
-                  </p>
-                  <span v-if="slideButton(s)" class="mt-4 inline-flex items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm">
-                    {{ slideButton(s) }}
-                  </span>
-                </div>
-              </div>
+          <component :is="s.Link_Url ? NuxtLink : 'div'" :to="s.Link_Url || undefined"
+            class="home-slide" :aria-label="s.Link_Url ? slideTitle(s) || slideButton(s) || t('common.explore') : undefined">
+            <StorefrontImage :src="img(s)" :width="1600" :height="600" sizes="100vw xl:1000px"
+              fallback="/images/industrial-motor.webp" :loading="index === 0 ? 'eager' : 'lazy'"
+              :fetchpriority="index === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-cover" alt="" />
+            <div v-if="slideTitle(s) || slideDescription(s) || (s.Link_Url && slideButton(s))" class="slide-copy">
+              <h2 v-if="slideTitle(s)" class="slide-title">{{ slideTitle(s) }}</h2>
+              <p v-if="slideDescription(s)" class="mt-2 max-w-md text-sm leading-relaxed text-white/95 sm:text-base">
+                {{ slideDescription(s) }}
+              </p>
+              <span v-if="s.Link_Url && slideButton(s)" class="slide-action">{{ slideButton(s) }}</span>
             </div>
-          </NuxtLink>
-
-          <div v-else class="relative block home-slide">
-            <StorefrontImage :src="img(s)" :width="1600" :height="600" sizes="xs:100vw sm:100vw md:100vw lg:100vw xl:1280px" fallback="/images/banners.jpg" :loading="index === 0 ? 'eager' : 'lazy'" :fetchpriority="index === 0 ? 'high' : 'auto'" class="w-full h-[220px] md:h-[300px] lg:h-[360px] object-cover" :alt="slideTitle(s) || 'Advertisement slider'" />
-            <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-slate-950/88 via-slate-900/48 to-transparent"></div>
-            <div aria-hidden="true" class="absolute inset-0 hero-wash [mask-image:radial-gradient(80%_60%_at_20%_40%,black,transparent)] bg-[linear-gradient(to_right,#c2ff4a33,#22d3ee33_35%,transparent_70%)]"></div>
-            <div class="absolute inset-0 flex items-center">
-              <div class="max-w-screen-xl mx-auto w-full px-4">
-                <div class="max-w-xl">
-                  <h2 v-if="slideTitle(s)" class="text-white text-2xl md:text-3xl font-bold">
-                    {{ slideTitle(s) }}
-                  </h2>
-                  <p v-if="slideDescription(s)" class="text-white/85 mt-1 text-sm md:text-base">
-                    {{ slideDescription(s) }}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
+          </component>
         </SwiperSlide>
       </Swiper>
-
       <template #fallback>
-        <div v-if="slides[0]" class="relative block home-slide">
-          <StorefrontImage :src="img(slides[0])" :width="1600" :height="600" sizes="xs:100vw sm:100vw md:100vw lg:100vw xl:1280px" fallback="/images/banners.jpg" loading="eager" fetchpriority="high" class="w-full h-[220px] md:h-[300px] lg:h-[360px] object-cover" :alt="slideTitle(slides[0]) || 'ISC Depot industrial supplies'" />
-          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-slate-950/88 via-slate-900/48 to-transparent"></div>
-          <div class="absolute inset-0 flex items-center">
-            <div class="max-w-screen-xl mx-auto w-full px-4">
-              <div class="max-w-xl">
-                <h2 v-if="slideTitle(slides[0])" class="text-white text-2xl md:text-3xl font-bold">{{ slideTitle(slides[0]) }}</h2>
-                <p v-if="slideDescription(slides[0])" class="text-white/85 mt-1 text-sm md:text-base">{{ slideDescription(slides[0]) }}</p>
-              </div>
-            </div>
+        <div class="home-slide">
+          <StorefrontImage :src="img(slides[0]!)" :width="1600" :height="600" sizes="100vw xl:1000px"
+            fallback="/images/industrial-motor.webp" loading="eager" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover" alt="" />
+          <div v-if="slideTitle(slides[0]!) || slideDescription(slides[0]!)" class="slide-copy">
+            <h2 class="slide-title">{{ slideTitle(slides[0]!) }}</h2>
+            <p class="mt-2 max-w-md text-sm leading-relaxed sm:text-base">{{ slideDescription(slides[0]!) }}</p>
           </div>
         </div>
-        <div v-else class="w-full h-[220px] md:h-[300px] lg:h-[360px] bg-slate-800" />
       </template>
     </ClientOnly>
+    <div v-else class="home-slide">
+      <img v-if="!loading" src="/images/industrial-motor.webp" alt="" width="2172" height="724"
+        class="absolute inset-0 h-full w-full object-cover object-[65%_center] rtl:-scale-x-100" fetchpriority="high" />
+      <div class="slide-copy">
+        <h2 class="slide-title">{{ t('home.intro') }}</h2>
+        <a href="#categories" class="slide-action">{{ t('home.browseDepartments') }}</a>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .home-slide {
-  min-height: 220px;
+  position: relative;
+  display: flex;
+  min-height: clamp(14rem, 26vw, 21rem);
+  color: white;
 }
-
-:deep(.swiper-pagination-bullet) {
-  background: rgba(255, 255, 255, 0.88);
-  opacity: 0.65;
+.slide-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  padding: 2rem clamp(1rem, 4vw, 3.5rem);
+  background: linear-gradient(90deg, rgb(3 20 39 / 90%), rgb(3 20 39 / 64%) 42%, transparent 85%);
 }
-
-:deep(.swiper-pagination-bullet-active) {
-  opacity: 1;
-  background: #fff;
+.slide-copy:dir(rtl) {
+  background: linear-gradient(-90deg, rgb(3 20 39 / 90%), rgb(3 20 39 / 64%) 42%, transparent 85%);
 }
+.slide-title {
+  max-width: min(65%, 15ch);
+  font-size: clamp(1.45rem, 3.8vw, 3rem);
+  font-weight: 750;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.slide-action {
+  margin-top: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  color: #062138;
+  background: #48e1e6;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+:deep(.swiper-pagination-bullet) { background: white; opacity: 0.6; }
+:deep(.swiper-pagination-bullet-active) { background: #48e1e6; opacity: 1; }
 </style>

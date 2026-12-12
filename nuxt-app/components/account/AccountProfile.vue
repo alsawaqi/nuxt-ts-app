@@ -238,14 +238,14 @@ onMounted(async () => {
 <template>
   <section class="space-y-4">
     <!-- Header -->
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-xl font-semibold text-slate-900">{{ t('profile.title') }}</h2>
       <div class="text-xs text-slate-500">{{ t('profile.subtitle') }}</div>
     </div>
 
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       <!-- Top Bar -->
-      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
         <div class="text-sm font-medium text-slate-700">{{ t('profile.personalInfo') }}</div>
         <span
           v-if="dirty"
@@ -255,11 +255,11 @@ onMounted(async () => {
         </span>
       </div>
 
-      <div class="p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="p-4 grid grid-cols-1 xl:grid-cols-3 gap-5">
         <!-- Avatar -->
-        <div class="lg:col-span-1">
-          <div class="flex items-start gap-4">
-            <div class="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full bg-cyan-50 text-lg font-bold text-cyan-700 ring-2 ring-white shadow">
+        <div class="xl:col-span-1">
+          <div class="flex items-start gap-4 xl:flex-col">
+            <div class="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-50 text-lg font-bold text-[#2f5fb6] ring-2 ring-white shadow">
               <img
                 v-if="avatarSrc"
                 :src="avatarSrc"
@@ -271,7 +271,7 @@ onMounted(async () => {
             <div class="space-y-2">
               <div class="text-sm font-medium text-slate-900">{{ form.name || t('profile.yourName') }}</div>
               <div class="text-xs text-slate-500">{{ t('profile.imageHelp') }}</div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <label class="relative inline-flex items-center">
                   <input
                     ref="fileInput"
@@ -302,9 +302,9 @@ onMounted(async () => {
         </div>
 
         <!-- Form: name / username / email / phone -->
-        <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="xl:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.fullName') }}</label>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.fullName') }}</label>
             <input
               v-model.trim="form.name"
               type="text"
@@ -314,7 +314,7 @@ onMounted(async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.username') }}</label>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.username') }}</label>
             <input
               v-model.trim="form.username"
               type="text"
@@ -325,7 +325,7 @@ onMounted(async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.email') }}</label>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.email') }}</label>
             <input
               v-model.trim="form.email"
               type="email"
@@ -335,8 +335,8 @@ onMounted(async () => {
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.phone') }}</label>
-            <div class="grid grid-cols-[120px_1fr] gap-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.phone') }}</label>
+            <div class="grid grid-cols-[120px_1fr] gap-2 max-[400px]:grid-cols-1">
               <select
                 v-model="form.phoneCountryCode"
                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-200"
@@ -367,7 +367,7 @@ onMounted(async () => {
 
       <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="md:col-span-1">
-          <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.currentPassword') }}</label>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.currentPassword') }}</label>
           <div class="relative">
             <input
               :type="showCurrent ? 'text' : 'password'"
@@ -389,7 +389,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.newPassword') }}</label>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.newPassword') }}</label>
           <div class="relative">
             <input
               :type="showNew ? 'text' : 'password'"
@@ -411,7 +411,7 @@ onMounted(async () => {
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">{{ t('profile.confirmNewPassword') }}</label>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.confirmNewPassword') }}</label>
           <div class="relative">
             <input
               :type="showConfirm ? 'text' : 'password'"
@@ -443,14 +443,14 @@ onMounted(async () => {
       </div>
 
       <div class="p-4">
-        <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+        <label class="inline-flex flex-wrap items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" v-model="form.newsletter" class="rounded border-slate-300 text-cyan-600" />
           {{ t('profile.newsletter') }}
         </label>
       </div>
 
       <!-- Actions -->
-      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           class="text-sm font-medium px-3 py-2 rounded-md text-slate-700 hover:bg-slate-100"
@@ -460,11 +460,11 @@ onMounted(async () => {
         </button>
         <button
               type="button"
-              class="inline-flex min-w-[132px] items-center justify-center text-sm font-semibold px-4 py-2 rounded-md text-white bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 shadow-sm disabled:opacity-50"
+              class="inline-flex min-w-[132px] items-center justify-center text-sm font-semibold px-4 py-2 rounded-md text-white bg-[#2f5fb6] hover:bg-[#244b91] shadow-sm disabled:opacity-50"
               :disabled="!dirty || !canSave || saving || serverLoading"
               @click="onSave"
             >
-          <span v-if="saving" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
+          <span v-if="saving" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full me-2"></span>
           {{ saving ? t('profile.saving') : t('addresses.saveChanges') }}
         </button>
       </div>

@@ -5,7 +5,7 @@ definePageMeta({
 })
 
 import { useCartStore } from '~/stores/cart'
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { nextTick, ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useOrderConfirmPdf } from '@/composables/useOrderConfirmPdf'
 import { useLoyaltyStore } from '~/stores/loyalty'
 import { fieldA11y } from '~/utils/accessibility.js'
@@ -26,12 +26,21 @@ import {
 const { user, isAuthenticated } = useAuth()
 const { $axios, $r2Url } = useNuxtApp()
 const { formatPhone } = usePhoneCountryCodes()
-const { t, field, productName, locale } = useStorefrontLocale()
+const { t, field, productName, locale, localePath } = useStorefrontLocale()
 const { open: openAmwalSmartBox } = useAmwalSmartBox()
 const amwalCheckoutReconciliation = useAmwalCheckoutReconciliation()
 const amwalTabLease = useAmwalCheckoutTabLease()
 
 const step = ref<'confirm' | 'payment'>('confirm')
+const paymentHeading = ref<HTMLHeadingElement | null>(null)
+
+async function continueToPayment() {
+  if (!currentCheckoutReconciled.value) return
+  step.value = 'payment'
+  await nextTick()
+  paymentHeading.value?.focus({ preventScroll: true })
+  paymentHeading.value?.scrollIntoView({ block: 'start' })
+}
 
 const { buildPdfUrl } = useOrderConfirmPdf()
 
@@ -402,6 +411,12 @@ const pendingFulfillmentText = computed(() => {
   if (fulfillment.type === 'pickup') return fulfillment.pickup?.location_name || ''
   return fulfillment.shipping?.address || ''
 })
+
+const pickupSummary = computed(() => pendingAmwalOrder.value
+  ? pendingSnapshot.value?.fulfillment?.type === 'pickup'
+  : (saved.value?.deliveryMethod ?? cart.deliveryMethod) === 'pickup'
+)
+
 const loyaltyRuleLabel = computed(() => {
   const points = Number(loyaltySummary.value?.redeem_points || 0)
   const amount = Number(loyaltySummary.value?.redeem_amount || 0)
@@ -1860,42 +1875,45 @@ onBeforeUnmount(() => {
 
 <template>
 
-  <section class="max-w-screen-xl mx-auto px-4 py-8 bg-white animate-fade-in" v-if="isSuccess">
+  <main class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8" v-if="isSuccess">
     <div class="text-center mb-6">
-      <h2 class="text-2xl font-bold text-green-600 mb-2">{{ t('checkout.orderPlaced') }}</h2>
+      <svg class="mx-auto mb-3 size-12 rounded-full bg-emerald-50 p-2 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">{{ t('checkout.orderPlaced') }}</h1>
       <p class="text-gray-700">{{ t('checkout.thankYouPdf') }}</p>
     </div>
 
     <!-- Actions -->
-    <div class="flex items-center justify-center gap-3 mb-4">
+    <div class="mb-5 flex flex-wrap items-center justify-center gap-2">
       <a v-if="pdfUrl" :href="pdfUrl" download="invoice.pdf"
-        class="inline-flex items-center rounded-md border px-3 py-2 text-sm hover:bg-slate-50">
+        class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
         {{ t('checkout.downloadInvoice') }}
       </a>
       <button v-if="pdfUrl" type="button" @click="onPrintPdf"
-        class="inline-flex items-center rounded-md border px-3 py-2 text-sm hover:bg-slate-50">
+        class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
         {{ t('checkout.print') }}
       </button>
-      <NuxtLink to="/"
-        class="inline-flex items-center rounded-md bg-gradient-to-r from-[#00bfa5] to-[#88c547] hover:from-[#00a891] hover:to-[#76b135] text-white px-4 py-2 text-sm font-semibold">
+      <NuxtLink :to="localePath('/')"
+        class="inline-flex min-h-11 items-center rounded-lg bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a92]">
         {{ t('checkout.goHome') }}
       </NuxtLink>
     </div>
 
     <!-- PDF iframe -->
-    <div class="rounded-lg border border-slate-200 overflow-hidden shadow-sm bg-white">
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div v-if="pdfUrl">
-        <iframe :src="pdfUrl" class="w-full" style="height:min(80vh,900px)" title="Order confirmation PDF"></iframe>
+        <iframe :src="pdfUrl" class="w-full" style="height:min(80vh,900px)" :title="t('checkout.orderPlaced')"></iframe>
       </div>
       <div v-else class="p-6 text-center text-sm text-slate-500">
         {{ t('checkout.buildingPdf') }}
       </div>
     </div>
-  </section>
+  </main>
 
 
   <!-- STEP 1: Confirmation -->
-  <section v-else-if="step === 'confirm'" class="max-w-screen-xl mx-auto px-4 py-8 bg-white">
+  <main v-else-if="step === 'confirm'" class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
     <div v-if="!currentCheckoutReconciled" class="rounded-lg border border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-700" role="status">
       {{ t('checkout.verifyingTotals') }}
     </div>
@@ -1945,36 +1963,36 @@ onBeforeUnmount(() => {
         taxable: savedSubtotal,
         vat: savedVat,
         grand: savedGrand
-      }" :onConfirm="() => { if (currentCheckoutReconciled) step = 'payment' }" />
+      }" :onConfirm="continueToPayment" />
 
 
 
-  </section>
+  </main>
 
 
 
-  <section class="max-w-screen-xl mx-auto px-4 py-8 bg-white" v-else-if="step === 'payment'">
-    <!-- Back link -->
-    <div class="mb-4">
-      <button type="button" class="text-[#00bfa5] hover:underline text-sm disabled:text-gray-400" :disabled="amwalOperationInFlight" @click="returnToCart">
-        ← {{ t('checkout.backToCart') }}
+  <main class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8" v-else-if="step === 'payment'">
+    <header class="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <h1 ref="paymentHeading" tabindex="-1" class="scroll-mt-40 text-2xl font-bold tracking-tight outline-none sm:text-3xl">{{ t('nav.checkout') }}</h1>
+      <button type="button" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2f5fb6] hover:underline disabled:text-slate-400" :disabled="amwalOperationInFlight" @click="returnToCart">
+        <span class="rtl:rotate-180" aria-hidden="true">←</span>{{ t('checkout.backToCart') }}
       </button>
-    </div>
+    </header>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:gap-6">
       <!-- Left Column -->
-      <div class="md:col-span-2 space-y-8">
+      <div class="min-w-0 space-y-4 lg:space-y-5">
 
 
 
         <!-- Products Review (Accordion) -->
-        <div class="bg-[#f9f9f9] border border-gray-200 rounded-lg shadow-sm">
+        <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
           <!-- Header / Toggle -->
-          <button type="button" class="w-full flex items-center justify-between px-5 py-4"
+          <button type="button" class="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-start hover:bg-slate-50 sm:px-5 sm:py-4"
             @click="itemsOpen = !itemsOpen" :aria-expanded="itemsOpen" aria-controls="order-items">
             <div class="flex items-center gap-2">
-              <span class="text-lg font-semibold text-gray-800">{{ t('checkout.itemsInOrder') }}</span>
-              <span class="text-xs text-gray-500">({{ checkoutDisplayItems.length }})</span>
+              <span class="text-base font-semibold sm:text-lg">{{ t('checkout.itemsInOrder') }}</span>
+              <span class="text-sm tabular-nums text-slate-600">({{ checkoutDisplayItems.length }})</span>
             </div>
 
             <!-- Chevron -->
@@ -1988,20 +2006,19 @@ onBeforeUnmount(() => {
 
           <!-- Body -->
           <transition name="accordion">
-	            <div v-show="itemsOpen" id="order-items" class="px-5 pb-5 overflow-hidden" role="region"
+	            <div v-show="itemsOpen" id="order-items" class="px-4 sm:px-5" role="region"
 	              :aria-label="t('checkout.itemsInOrder')">
               <div v-for="item in checkoutDisplayItems" :key="displayItemKey(item)"
-                class="flex justify-between items-center border-t pt-4 pb-5 first:border-t-0">
-                <div class="flex gap-4">
-	                  <img :src="`${$r2Url}/${displayItemImage(item)}`" :alt="displayItemName(item)" class="w-16 h-16 object-cover rounded border" />
-                  <div class="text-sm">
+                class="flex flex-col justify-between gap-2 border-t border-slate-200 py-4 sm:flex-row sm:items-center sm:gap-4">
+                <div class="flex min-w-0 gap-3 sm:gap-4">
+	                  <img :src="`${$r2Url}/${displayItemImage(item)}`" :alt="displayItemName(item)" class="size-16 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-contain p-1" />
+                  <div class="min-w-0 text-sm">
                     <p class="font-semibold text-gray-800">{{ displayItemName(item) }}</p>
                     <p v-if="item.seller_name || item.sellerName" class="text-xs text-gray-500">{{ item.seller_name || item.sellerName }}</p>
 
-                    <!-- Quantity + Buttons -->
                     <div class="flex items-center space-x-2 mt-1">
 
-                      <span>{{ displayItemQuantity(item) }} Pc (s)</span>
+                      <span>{{ t('cart.qty') }} <bdi>{{ displayItemQuantity(item) }}</bdi></span>
 
 
                     </div>
@@ -2009,14 +2026,14 @@ onBeforeUnmount(() => {
                     <p class="text-xs text-gray-500 mt-1">
                       {{ t('common.omr') }} {{ lineUnitPrice(item).toFixed(3) }} / {{ t('product.each') }}
                       <span v-if="lineBulkTier(item)"
-                        class="ml-1 inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-700 ring-1 ring-cyan-200">
+                        class="ms-1 inline-flex items-center rounded-full bg-cyan-50 px-2 py-0.5 text-[10px] font-semibold text-cyan-700 ring-1 ring-cyan-200">
                         {{ t('cart.bulkPrice') }}
                       </span>
                     </p>
                   </div>
                 </div>
 
-                <p class="text-sm font-semibold text-gray-800 whitespace-nowrap">
+                <p class="ps-[4.75rem] text-sm font-semibold tabular-nums text-[#2f5fb6] sm:max-w-[35%] sm:shrink-0 sm:ps-0 sm:text-end">
                   {{ t('common.omr') }} {{ (lineUnitPrice(item) * displayItemQuantity(item)).toFixed(3) }}
                 </p>
               </div>
@@ -2025,14 +2042,14 @@ onBeforeUnmount(() => {
         </div>
 
 
-        <div v-if="!pendingAmwalOrder" class="bg-[#f9f9f9] border border-gray-200 rounded-lg p-5 shadow-sm">
-          <div class="flex items-start justify-between gap-3">
+        <div v-if="!pendingAmwalOrder" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 class="font-semibold text-gray-800 text-lg">{{ t('checkout.useLoyalty') }}</h3>
+              <h2 class="text-base font-semibold sm:text-lg">{{ t('checkout.useLoyalty') }}</h2>
               <p class="text-xs text-gray-500 mt-1">{{ loyaltyRuleLabel }}</p>
             </div>
-            <div class="text-right text-sm">
-              <div class="font-semibold text-[#00bfa5]">{{ availableLoyaltyPoints.toLocaleString() }}</div>
+            <div class="text-start text-sm sm:text-end">
+              <div class="font-bold tabular-nums text-[#2f5fb6]">{{ availableLoyaltyPoints.toLocaleString() }}</div>
               <div class="text-xs text-gray-500">{{ t('checkout.availablePoints') }}</div>
             </div>
           </div>
@@ -2042,12 +2059,12 @@ onBeforeUnmount(() => {
             {{ t('checkout.noLoyalty') }}
           </div>
           <div v-else class="mt-4 space-y-3">
-            <label for="use-loyalty-points" class="flex items-center gap-2 text-sm text-gray-700">
-              <input id="use-loyalty-points" type="checkbox" class="accent-[#00bfa5] focus-visible:ring-2 focus-visible:ring-[#00bfa5]/50" v-model="useLoyaltyPoints" />
+            <label for="use-loyalty-points" class="flex min-h-11 items-center gap-3 text-sm text-slate-700">
+              <input id="use-loyalty-points" type="checkbox" class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50" v-model="useLoyaltyPoints" />
               {{ t('checkout.redeemPoints') }}
             </label>
 
-            <div v-if="useLoyaltyPoints" class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3">
+            <div v-if="useLoyaltyPoints" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <label for="loyalty-points-to-redeem" class="sr-only">{{ t('checkout.loyaltyPointsLabel') }}</label>
               <input
                 id="loyalty-points-to-redeem"
@@ -2058,10 +2075,10 @@ onBeforeUnmount(() => {
                 step="1"
                 :aria-label="t('checkout.loyaltyPointsLabel')"
                 aria-describedby="loyalty-points-help"
-                class="rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#00bfa5]/50"
+                class="min-h-11 min-w-0 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-[#2f5fb6]/50"
               />
               <button type="button" @click="applyMaxLoyalty"
-                class="rounded-lg border border-[#00bfa5] px-4 py-2 text-sm font-semibold text-[#00a891] hover:bg-teal-50">
+                class="min-h-11 rounded-lg border border-[#2f5fb6] px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
                 {{ t('checkout.useMax') }}
               </button>
             </div>
@@ -2069,7 +2086,7 @@ onBeforeUnmount(() => {
               {{ t('checkout.maxPoints', { count: maxUsableLoyaltyPoints.toLocaleString() }) }}
             </p>
 
-            <div v-if="useLoyaltyPoints" class="rounded-lg bg-white border px-3 py-2 text-sm text-gray-700">
+            <div v-if="useLoyaltyPoints" class="space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 [&>div]:gap-3">
               <div class="flex justify-between">
                 <span>{{ t('checkout.pointsToRedeem') }}</span>
                 <span>{{ effectiveLoyaltyPoints.toLocaleString() }}</span>
@@ -2084,8 +2101,8 @@ onBeforeUnmount(() => {
 
 
 
-        <div class="bg-[#f9f9f9] border border-gray-200 rounded-lg p-5 shadow-sm">
-          <h3 class="font-semibold text-gray-800 text-lg mb-4">{{ t('checkout.choosePaymentMethod') }}</h3>
+        <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 class="text-base font-semibold sm:text-lg mb-4">{{ t('checkout.choosePaymentMethod') }}</h2>
 
           <div v-if="amwalMessage && !pendingAmwalOrder" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {{ amwalMessage }}
@@ -2108,16 +2125,16 @@ onBeforeUnmount(() => {
           <div v-if="payableGrand > 0 || pendingAmwalOrder" class="space-y-3" role="radiogroup" :aria-label="t('checkout.choosePaymentMethod')">
 
             <!-- Credit Card -->
-            <div class="border rounded-lg bg-white overflow-hidden">
+            <div class="overflow-hidden rounded-lg border border-slate-200 bg-white has-[:checked]:border-[#2f5fb6]">
               <label
                 for="payment-card"
-                class="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
-                :class="paymentMethod === 'card' ? 'bg-teal-50/40' : ''">
+                class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 px-3 py-3 text-start sm:px-4"
+                :class="paymentMethod === 'card' ? 'bg-blue-50' : ''">
                 <div class="flex items-center gap-3">
                   <input
                     id="payment-card"
                     type="radio"
-                    class="accent-[#00bfa5] focus-visible:ring-2 focus-visible:ring-[#00bfa5]/50"
+                    class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50"
                     value="card"
                     v-model="paymentMethod"
                     :disabled="Boolean(pendingAmwalOrder)"
@@ -2127,22 +2144,22 @@ onBeforeUnmount(() => {
                   />
                   <span id="payment-card-label" class="font-medium text-gray-800">{{ t('checkout.payCard') }}</span>
                 </div>
-                <svg aria-hidden="true" class="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
               </label>
 
               <transition name="fade">
-                <div v-if="paymentMethod === 'card'" id="payment-card-panel" class="px-4 pb-4 pt-0 border-t" role="region" aria-labelledby="payment-card-label">
-                  <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-900">
+                <div v-if="paymentMethod === 'card'" id="payment-card-panel" class="border-t border-blue-100 p-3 sm:p-4" role="region" aria-labelledby="payment-card-label">
+                  <div class="text-sm text-slate-700">
                     <div class="flex items-start gap-3">
-                      <svg aria-hidden="true" class="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg aria-hidden="true" class="mt-0.5 size-5 shrink-0 text-[#2f5fb6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 11c1.657 0 3-1.343 3-3V6a3 3 0 10-6 0v2c0 1.657 1.343 3 3 3zm-5 0h10a2 2 0 012 2v6H5v-6a2 2 0 012-2z" />
                       </svg>
                       <div>
                         <p class="font-semibold">{{ t('checkout.amwalHostedTitle') }}</p>
                         <p class="mt-1 leading-5">{{ t('checkout.amwalHostedHelp') }}</p>
-                        <p class="mt-2 text-xs text-emerald-800">{{ t('checkout.amwalNoCardStorage') }}</p>
+                        <p class="mt-2 text-xs text-slate-600">{{ t('checkout.amwalNoCardStorage') }}</p>
                       </div>
                     </div>
                   </div>
@@ -2150,10 +2167,10 @@ onBeforeUnmount(() => {
                   <div v-if="pendingAmwalOrder" class="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3" role="status" aria-live="polite">
                     <p class="text-sm font-medium text-slate-800">{{ amwalMessage }}</p>
                     <div v-if="['failed', 'pending'].includes(amwalPhase)" class="mt-3 flex flex-wrap gap-2">
-                      <button type="button" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:text-gray-400" :disabled="amwalOperationInFlight" @click="checkPendingAmwalPayment">
+                      <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:text-slate-400" :disabled="amwalOperationInFlight" @click="checkPendingAmwalPayment">
                         {{ t('checkout.amwalCheckStatus') }}
                       </button>
-                      <button type="button" class="rounded-md bg-[#00bfa5] px-3 py-2 text-xs font-semibold text-white hover:bg-[#009c89] disabled:bg-gray-300" :disabled="amwalOperationInFlight" @click="cancelAndEditPendingOrder">
+                      <button type="button" class="min-h-11 rounded-lg bg-[#2f5fb6] px-3 py-2 text-sm font-semibold text-white hover:bg-[#234a92] disabled:bg-slate-300" :disabled="amwalOperationInFlight" @click="cancelAndEditPendingOrder">
                         {{ t('checkout.amwalRestoreCart') }}
                       </button>
                     </div>
@@ -2163,16 +2180,16 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Cash on Delivery -->
-            <div class="border rounded-lg bg-white overflow-hidden" v-if="!pendingAmwalOrder && (codsupported?.cod_supported || deliveryMethods==='pickup')">
+            <div class="overflow-hidden rounded-lg border border-slate-200 bg-white has-[:checked]:border-[#2f5fb6]" v-if="!pendingAmwalOrder && (codsupported?.cod_supported || deliveryMethods==='pickup')">
               <label
                 for="payment-cod"
-                class="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
-                :class="paymentMethod === 'cod' ? 'bg-teal-50/40' : ''">
+                class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 px-3 py-3 text-start sm:px-4"
+                :class="paymentMethod === 'cod' ? 'bg-blue-50' : ''">
                 <div class="flex items-center gap-3">
                   <input
                     id="payment-cod"
                     type="radio"
-                    class="accent-[#00bfa5] focus-visible:ring-2 focus-visible:ring-[#00bfa5]/50"
+                    class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50"
                     value="cod"
                     v-model="paymentMethod"
                     :aria-label="t('checkout.selectPayment', { method: t('checkout.cashOnDelivery') })"
@@ -2181,29 +2198,29 @@ onBeforeUnmount(() => {
                   />
                   <span id="payment-cod-label" class="font-medium text-gray-800">{{ t('checkout.cashOnDelivery') }}</span>
                 </div>
-                <svg aria-hidden="true" class="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
               </label>
 
               <transition name="fade">
-                <div v-if="paymentMethod === 'cod'" id="payment-cod-panel" class="px-4 pb-4 pt-0 border-t text-sm text-gray-600" role="region" aria-labelledby="payment-cod-label">
+                <div v-if="paymentMethod === 'cod'" id="payment-cod-panel" class="border-t border-blue-100 p-3 text-sm text-slate-600 sm:p-4" role="region" aria-labelledby="payment-cod-label">
                   {{ t('checkout.codHelp') }}
                 </div>
               </transition>
             </div>
 
             <!-- Bank Transfer -->
-            <div v-if="!pendingAmwalOrder" class="border rounded-lg bg-white overflow-hidden">
+            <div v-if="!pendingAmwalOrder" class="overflow-hidden rounded-lg border border-slate-200 bg-white has-[:checked]:border-[#2f5fb6]">
               <label
                 for="payment-transfer"
-                class="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
-                :class="paymentMethod === 'transfer' ? 'bg-teal-50/40' : ''">
+                class="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 px-3 py-3 text-start sm:px-4"
+                :class="paymentMethod === 'transfer' ? 'bg-blue-50' : ''">
                 <div class="flex items-center gap-3">
                   <input
                     id="payment-transfer"
                     type="radio"
-                    class="accent-[#00bfa5] focus-visible:ring-2 focus-visible:ring-[#00bfa5]/50"
+                    class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50"
                     value="transfer"
                     v-model="paymentMethod"
                     :aria-label="t('checkout.selectPayment', { method: t('checkout.bankTransfer') })"
@@ -2212,13 +2229,13 @@ onBeforeUnmount(() => {
                   />
                   <span id="payment-transfer-label" class="font-medium text-gray-800">{{ t('checkout.bankTransfer') }}</span>
                 </div>
-                <svg aria-hidden="true" class="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
               </label>
 
               <transition name="fade">
-                <div v-if="paymentMethod === 'transfer'" id="payment-transfer-panel" class="px-4 pb-4 pt-0 border-t" role="region" aria-labelledby="payment-transfer-label">
+                <div v-if="paymentMethod === 'transfer'" id="payment-transfer-panel" class="border-t border-blue-100 p-3 sm:p-4" role="region" aria-labelledby="payment-transfer-label">
                   <div class="text-sm text-gray-700 space-y-2">
                     <p class="font-medium">{{ t('checkout.transferTo') }}</p>
                     <ul class="text-gray-600 text-sm">
@@ -2229,15 +2246,15 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
                     <div>
-                      <label for="transfer-reference" class="sr-only">{{ t('checkout.transferReference') }}</label>
+                      <label for="transfer-reference" class="mb-1 block text-sm font-medium text-slate-700">{{ t('checkout.transferReference') }}</label>
                       <input v-bind="fieldA11y({ id: 'transfer-reference', invalid: transferInvalid })" v-model.trim="transfer.reference" :placeholder="t('checkout.transferReference')"
-                        :class="['w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2', transferInvalid ? 'border-red-500 focus:ring-red-500/60' : 'border-gray-300 focus:ring-[#00bfa5]/50']" />
+                        :class="['min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 focus:outline-none focus:ring-2', transferInvalid ? 'border-red-500 focus:ring-red-500/60' : 'border-gray-300 focus:ring-[#2f5fb6]/50']" />
                       <p v-if="transferInvalid" id="transfer-reference-error" class="sr-only">{{ t('checkout.transferError') }}</p>
                     </div>
                     <div>
-                      <label for="transfer-payer-name" class="sr-only">{{ t('checkout.payerFullName') }}</label>
+                      <label for="transfer-payer-name" class="mb-1 block text-sm font-medium text-slate-700">{{ t('checkout.payerFullName') }}</label>
                       <input v-bind="fieldA11y({ id: 'transfer-payer-name', invalid: transferInvalid })" v-model.trim="transfer.payerName" :placeholder="t('checkout.payerFullName')"
-                        :class="['w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2', transferInvalid ? 'border-red-500 focus:ring-red-500/60' : 'border-gray-300 focus:ring-[#00bfa5]/50']" />
+                        :class="['min-h-11 w-full min-w-0 rounded-lg border px-3 py-2 focus:outline-none focus:ring-2', transferInvalid ? 'border-red-500 focus:ring-red-500/60' : 'border-gray-300 focus:ring-[#2f5fb6]/50']" />
                       <p v-if="transferInvalid" id="transfer-payer-name-error" class="sr-only">{{ t('checkout.transferError') }}</p>
                     </div>
                   </div>
@@ -2256,30 +2273,30 @@ onBeforeUnmount(() => {
 
 
       <!-- Right Column: Order Summary -->
-      <div class="bg-gray-50 border rounded-lg p-5 shadow-sm">
+      <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
 
-        <h3 class="font-semibold text-gray-800 text-lg mb-1">{{ t('checkout.shippingTo') }}</h3>
+        <h2 class="mb-2 text-base font-semibold sm:text-lg">{{ t(pickupSummary ? 'cart.delivery' : 'checkout.shippingTo') }}</h2>
         <template v-if="pendingAmwalOrder">
           <p v-if="pendingFulfillmentText" class="whitespace-pre-line text-sm text-gray-600">{{ pendingFulfillmentText }}</p>
           <p v-else class="text-sm text-gray-500">
             {{ t('checkout.amwalOrderReference', { reference: pendingAmwalOrder.orderCode || pendingAmwalOrder.orderId }) }}
           </p>
         </template>
+        <p v-else-if="pickupSummary" class="text-sm text-slate-700">{{ t('cart.localPickup') }}</p>
         <template v-else>
           <p class="text-sm text-gray-600" v-if="selectedAddress">
             {{ [contactTitle(selectedAddress), selectedAddress.Contact_Person_Name].filter(Boolean).join(' ') }}<br>
-            {{ formatPhone(selectedAddress.Telephone_Country_Code, selectedAddress.Telephone) }}<br>
+            <bdi dir="ltr">{{ formatPhone(selectedAddress.Telephone_Country_Code, selectedAddress.Telephone) }}</bdi><br>
             {{ field(selectedAddress.country, 'Country_Name') }}, {{ field(selectedAddress.region, 'Region_Name') }}, {{
-              field(selectedAddress.district, 'District_Name') }} , {{ field(selectedAddress.city, 'City_Name') }},
+              field(selectedAddress.district, 'District_Name') }}, {{ field(selectedAddress.city, 'City_Name') }}
           </p>
-          <p class="text-sm text-gray-400" v-else>
+          <p class="text-sm text-slate-600" v-else>
             {{ t('checkout.noAddressSelected') }}
           </p>
         </template>
-        <br>
         <!-- Order Summary -->
-        <h3 class="text-lg font-semibold mb-4">{{ t('checkout.orderSummary') }}</h3>
-        <div class="space-y-2 text-sm text-gray-700">
+        <h2 class="mb-3 mt-5 border-t border-slate-200 pt-5 text-base font-semibold sm:text-lg">{{ t('checkout.orderSummary') }}</h2>
+        <div class="space-y-2 text-sm tabular-nums text-slate-700 [&>div]:gap-3 [&>div>span:last-child]:text-end">
           <p v-if="!orderSummaryReady" class="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700" role="status">
             {{ t('checkout.verifyingTotals') }}
           </p>
@@ -2310,7 +2327,7 @@ onBeforeUnmount(() => {
               <span>- {{ t('common.omr') }} {{ displayedLoyaltyDiscount.toFixed(3) }}</span>
             </div>
             <hr class="my-3" />
-            <div class="flex justify-between font-semibold text-[#00bfa5] text-base">
+            <div class="flex justify-between text-lg font-bold text-[#2f5fb6]">
               <span>{{ displayedLoyaltyDiscount > 0 || pendingAmwalOrder ? t('checkout.totalPayable') : t('cart.total') }}</span>
               <span>{{ t('common.omr') }} {{ displayedPayableGrand.toFixed(3) }}</span>
             </div>
@@ -2319,15 +2336,15 @@ onBeforeUnmount(() => {
 
         <p class="mt-4 text-xs leading-5 text-gray-600">
           {{ t('checkout.policyNotice').split('{terms}')[0] }}
-          <NuxtLink to="/policies/terms" class="font-medium text-cyan-700 hover:text-cyan-900">{{ t('footer.terms') }}</NuxtLink>,
-          <NuxtLink to="/policies/privacy" class="font-medium text-cyan-700 hover:text-cyan-900">{{ t('footer.privacy') }}</NuxtLink>,
-          <NuxtLink to="/policies/shipping" class="font-medium text-cyan-700 hover:text-cyan-900">{{ t('policy.shipping') }}</NuxtLink>,
-          <NuxtLink to="/policies/returns" class="font-medium text-cyan-700 hover:text-cyan-900">{{ t('policy.returns') }}</NuxtLink>.
+          <NuxtLink :to="localePath('/policies/terms')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('footer.terms') }}</NuxtLink>,
+          <NuxtLink :to="localePath('/policies/privacy')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('footer.privacy') }}</NuxtLink>,
+          <NuxtLink :to="localePath('/policies/shipping')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('policy.shipping') }}</NuxtLink>,
+          <NuxtLink :to="localePath('/policies/returns')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('policy.returns') }}</NuxtLink>.
         </p>
 
         <!-- Submit Order -->
-        <button v-if="!pendingAmwalOrder" type="button" :disabled="isSubmitting || !currentCheckoutReconciled || cart.cartItems.length === 0" :aria-describedby="transferInvalid ? 'payment-error-summary' : undefined" @click="submitOrder" class="mt-5 w-full text-white font-semibold py-2 rounded-lg text-sm transition
-            bg-[#e53935] hover:bg-[#c62828] disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed">
+        <button v-if="!pendingAmwalOrder" type="button" :disabled="isSubmitting || !currentCheckoutReconciled || cart.cartItems.length === 0" :aria-describedby="transferInvalid ? 'payment-error-summary' : undefined" @click="submitOrder" class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2f5fb6] px-4 py-3 text-sm font-semibold text-white
+            hover:bg-[#234a92] disabled:bg-slate-200 disabled:text-slate-600">
           <svg v-if="isSubmitting" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg"
             fill="none" viewBox="0 0 24 24" aria-hidden="true">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
@@ -2339,5 +2356,5 @@ onBeforeUnmount(() => {
 
       </div>
     </div>
-  </section>
+  </main>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 const { $axios } = useNuxtApp()
-const { t: tr } = useStorefrontLocale()
+const { t: tr, localePath } = useStorefrontLocale()
 
 type TicketType = 'feedback' | 'return' | 'support'
 type TicketStatus = 'open' | 'pending' | 'closed'
@@ -156,22 +156,22 @@ onMounted(loadTickets)
         <p class="text-xs text-slate-500">{{ tr('tickets.subtitle') }}</p>
       </div>
 
-      <div class="flex items-center gap-2">
-        <div class="relative">
+      <div class="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
+        <div class="relative col-span-2 min-w-0">
           <input
-            v-model.trim="search"
+            v-model.trim="search" :aria-label="tr('tickets.searchPlaceholder')"
             type="text"
             :placeholder="tr('tickets.searchPlaceholder')"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-2 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            class="w-full rounded-lg border border-slate-300 bg-white pe-3 py-2 ps-9 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
           />
-          <svg class="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="currentColor">
+          <svg class="absolute start-2.5 top-2.5 h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="currentColor">
             <path d="M10 4a6 6 0 104.472 10.03l4.249 4.249 1.414-1.414-4.25-4.25A6 6 0 0010 4z"/>
           </svg>
         </div>
 
         <select
-          v-model="filterStatus"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          v-model="filterStatus" :aria-label="tr('orders.status')"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
         >
           <option value="all">{{ tr('orders.all') }}</option>
           <option value="open">{{ tr('account.status.open') }}</option>
@@ -182,7 +182,7 @@ onMounted(loadTickets)
         <button
           type="button"
           @click="loadTickets"
-          class="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium ring-1 ring-slate-200 hover:bg-slate-50"
+          class="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium ring-1 ring-slate-200 hover:bg-slate-50"
           :title="tr('tickets.refresh')"
         >
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6V3L8 7l4 4V8c2.76 0 5 2.24 5 5a5 5 0 01-9.9 1h-2.02A7 7 0 0019 13c0-3.87-3.13-7-7-7z"/></svg>
@@ -192,8 +192,8 @@ onMounted(loadTickets)
     </div>
 
     <!-- New ticket -->
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div class="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-cyan-50 to-emerald-50">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
         <div class="text-sm font-medium text-slate-700">{{ tr('tickets.submitNew') }}</div>
       </div>
 
@@ -201,16 +201,16 @@ onMounted(loadTickets)
         <div>
           <label class="block text-sm font-medium text-slate-700 mb-1">{{ tr('tickets.type') }}</label>
           <select v-model="form.type"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]">
             <option value="support">{{ tr('tickets.generalSupport') }}</option>
             <option value="feedback">{{ tr('tickets.feedback') }}</option>
             <option value="return">{{ tr('tickets.returnRefund') }}</option>
           </select>
           <p v-if="form.type === 'return'" class="mt-2 text-xs text-slate-500">
             {{ tr('tickets.policyPrefix') }}
-            <NuxtLink to="/policies/returns" class="font-medium text-cyan-700 hover:text-cyan-900">{{ tr('tickets.returnsPolicy') }}</NuxtLink>
+            <NuxtLink :to="localePath('/policies/returns')" class="font-medium text-cyan-700 hover:text-cyan-900">{{ tr('tickets.returnsPolicy') }}</NuxtLink>
             {{ tr('tickets.and') }}
-            <NuxtLink to="/policies/warranty" class="font-medium text-cyan-700 hover:text-cyan-900">{{ tr('tickets.warrantyPolicy') }}</NuxtLink>
+            <NuxtLink :to="localePath('/policies/warranty')" class="font-medium text-cyan-700 hover:text-cyan-900">{{ tr('tickets.warrantyPolicy') }}</NuxtLink>
             {{ tr('tickets.policySuffix') }}
           </p>
         </div>
@@ -221,7 +221,7 @@ onMounted(loadTickets)
             v-model="form.order_id"
             type="number"
             placeholder="e.g. 10293"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
             min="1"
           />
         </div>
@@ -232,7 +232,7 @@ onMounted(loadTickets)
             v-model.trim="form.subject"
             type="text"
             :placeholder="tr('tickets.subjectPlaceholder')"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
             maxlength="120"
           />
         </div>
@@ -243,7 +243,7 @@ onMounted(loadTickets)
             v-model.trim="form.description"
             rows="4"
             :placeholder="tr('tickets.descriptionPlaceholder')"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
           />
           <p class="mt-1 text-xs text-slate-500">{{ tr('tickets.sensitiveHint') }}</p>
         </div>
@@ -259,7 +259,7 @@ onMounted(loadTickets)
           <button
             type="submit"
          
-            class="inline-flex items-center gap-2 rounded-lg bg-cyan-600 text-white px-3.5 py-2 text-sm font-medium shadow hover:bg-cyan-700 disabled:opacity-60"
+            class="inline-flex items-center gap-2 rounded-lg bg-[#2f5fb6] text-white px-3.5 py-2 text-sm font-medium shadow hover:bg-[#244b91] disabled:opacity-60"
           >
             <svg v-if="submitting" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25"/>
@@ -272,22 +272,22 @@ onMounted(loadTickets)
     </div>
 
     <!-- Tickets list -->
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between">
         <div class="text-sm font-medium text-slate-700">{{ tr('tickets.myTickets') }}</div>
         <div class="text-xs text-slate-500">{{ tr('tickets.showing', { shown: filtered.length, total: tickets?.length || 0 }) }}</div>
       </div>
 
       <div class="overflow-x-auto">
-        <table class="min-w-full text-sm">
+        <table class="account-records min-w-full text-sm">
           <thead class="bg-slate-50">
             <tr class="text-slate-600">
-              <th class="px-4 py-3 text-left font-semibold">{{ tr('tickets.ref') }}</th>
-              <th class="px-4 py-3 text-left font-semibold">{{ tr('tickets.subject') }}</th>
-              <th class="px-4 py-3 text-left font-semibold">{{ tr('tickets.type') }}</th>
-              <th class="px-4 py-3 text-left font-semibold">{{ tr('orders.status') }}</th>
-              <th class="px-4 py-3 text-left font-semibold">{{ tr('tickets.created') }}</th>
-              <th class="px-4 py-3 text-right font-semibold">{{ tr('orders.actions') }}</th>
+              <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.ref') }}</th>
+              <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.subject') }}</th>
+              <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.type') }}</th>
+              <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('orders.status') }}</th>
+              <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.created') }}</th>
+              <th scope="col" class="px-4 py-3 text-end font-semibold">{{ tr('orders.actions') }}</th>
             </tr>
           </thead>
 
@@ -302,10 +302,10 @@ onMounted(loadTickets)
               class="hover:bg-slate-50 transition cursor-pointer"
               @click="openTicket(t.id)"
             >
-              <td class="px-4 py-3 font-medium text-slate-900">{{ t.reference ?? ('#' + t.id) }}</td>
-              <td class="px-4 py-3 text-slate-800">{{ t.subject }}</td>
-              <td class="px-4 py-3 text-slate-700">{{ typeLabel(t.type) }}</td>
-              <td class="px-4 py-3">
+              <td :data-label="tr('tickets.ref')" class="px-4 py-3 font-medium text-slate-900">{{ t.reference ?? ('#' + t.id) }}</td>
+              <td :data-label="tr('tickets.subject')" class="px-4 py-3 text-slate-800">{{ t.subject }}</td>
+              <td :data-label="tr('tickets.type')" class="px-4 py-3 text-slate-700">{{ typeLabel(t.type) }}</td>
+              <td :data-label="tr('orders.status')" class="px-4 py-3">
                 <span
                   class="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-md ring-1"
                   :class="statusChip(t.status)"
@@ -314,8 +314,8 @@ onMounted(loadTickets)
                   {{ statusLabel(t.status) }}
                 </span>
               </td>
-              <td class="px-4 py-3 text-slate-700">{{ t.created_at }}</td>
-              <td class="px-4 py-3 text-right">
+              <td :data-label="tr('tickets.created')" class="px-4 py-3 text-slate-700">{{ t.created_at }}</td>
+              <td :data-label="tr('orders.actions')" class="px-4 py-3 text-end">
                 <button
                   class="inline-flex items-center gap-2 text-cyan-700 hover:text-cyan-900 font-medium"
                   @click.stop="openTicket(t.id)"
@@ -324,7 +324,7 @@ onMounted(loadTickets)
                 </button>
                 <button
                   v-if="t.status !== 'closed'"
-                  class="ml-3 inline-flex items-center gap-2 text-red-600 hover:text-red-700 font-medium"
+                  class="ms-3 inline-flex items-center gap-2 text-red-600 hover:text-red-700 font-medium"
                   @click.stop="closeTicket(t.id)"
                 >
                   {{ tr('tickets.close') }}
@@ -341,9 +341,9 @@ onMounted(loadTickets)
     </div>
 
     <!-- Detail drawer / modal -->
-    <div v-if="activeTicket" class="fixed inset-0 z-50 flex items-end md:items-center md:justify-center">
+    <div v-if="activeTicket" class="fixed inset-0 z-[60] flex items-end md:items-center md:justify-center">
       <div class="absolute inset-0 bg-black/40" @click="activeTicket = null"></div>
-      <div class="relative w-full md:w-[720px] max-h-[80vh] overflow-hidden rounded-t-2xl md:rounded-2xl bg-white shadow-xl">
+      <div class="relative w-full md:w-[720px] max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl bg-white shadow-xl">
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
             <div class="text-sm text-slate-500">{{ tr('tickets.ticket', { ref: activeTicket.reference ?? ('#' + activeTicket.id) }) }}</div>
@@ -354,7 +354,7 @@ onMounted(loadTickets)
           </button>
         </div>
 
-        <div class="grid grid-rows-[1fr_auto] max-h-[calc(80vh-56px)]">
+        <div class="grid grid-rows-[minmax(8rem,1fr)_auto] max-h-[66dvh]">
           <!-- Messages -->
           <div class="overflow-y-auto p-5 space-y-4">
             <div v-if="messagesLoading" class="text-center text-slate-500 py-8">{{ tr('tickets.loadingConversation') }}</div>
@@ -369,7 +369,7 @@ onMounted(loadTickets)
                 <div
                   class="max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow"
                   :class="m.sender === 'user'
-                    ? 'bg-cyan-600 text-white'
+                    ? 'bg-[#2f5fb6] text-white'
                     : 'bg-slate-100 text-slate-800'"
                 >
                   <div class="whitespace-pre-wrap">{{ m.body }}</div>
@@ -389,11 +389,11 @@ onMounted(loadTickets)
               v-model.trim="replyText"
               type="text"
               :placeholder="tr('tickets.replyPlaceholder')"
-              class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2f5fb6]"
               @keyup.enter="sendReply"
             />
             <button
-              class="rounded-lg bg-cyan-600 text-white px-3.5 py-2 text-sm font-medium hover:bg-cyan-700 disabled:opacity-60"
+              class="rounded-lg bg-[#2f5fb6] text-white px-3.5 py-2 text-sm font-medium hover:bg-[#244b91] disabled:opacity-60"
               :disabled="!replyText.trim()"
               @click="sendReply"
             >

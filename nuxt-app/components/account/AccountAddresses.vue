@@ -35,11 +35,11 @@ const toId = (v: any) => (v === null || v === undefined || v === '' ? '' : Numbe
 
 const selectCls =
   'w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pr-9 text-sm shadow-sm ' +
-  'transition focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent hover:border-slate-400';
+  'transition focus:outline-none focus:ring-2 focus:ring-[#2f5fb6] focus:border-transparent hover:border-slate-400';
 
 const inputCls =
   'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm transition ' +
-  'focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent hover:border-slate-400';
+  'focus:outline-none focus:ring-2 focus:ring-[#2f5fb6] focus:border-transparent hover:border-slate-400';
 
 const textareaCls = inputCls + ' resize-y';
 
@@ -395,7 +395,7 @@ onMounted(async () => {
 <template>
   <section class="space-y-4">
     <!-- Toolbar -->
-    <div class="flex items-center justify-between">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">{{ t('addresses.title') }}</h2>
         <p class="text-xs text-slate-500">{{ t('addresses.subtitle') }}</p>
@@ -404,7 +404,7 @@ onMounted(async () => {
       <button
         type="button"
         @click="openAdd()"
-        class="inline-flex items-center gap-2 rounded-lg bg-cyan-600 text-white px-3.5 py-2 text-sm font-medium shadow hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-600"
+        class="inline-flex items-center gap-2 rounded-lg bg-[#2f5fb6] text-white px-3.5 py-2 text-sm font-medium shadow hover:bg-[#244b91] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-600"
       >
         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor"><path d="M11 11V5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
         {{ t('addresses.new') }}
@@ -413,7 +413,7 @@ onMounted(async () => {
 
     <!-- Loading skeleton -->
     <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div v-for="n in 4" :key="n" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div v-for="n in 4" :key="n" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="h-4 w-32 bg-slate-200 rounded mb-3"></div>
         <div class="h-3 w-full bg-slate-200 rounded mb-2"></div>
         <div class="h-3 w-2/3 bg-slate-200 rounded mb-2"></div>
@@ -434,7 +434,7 @@ onMounted(async () => {
       <p class="text-slate-500 text-sm">{{ t('addresses.emptyHint') }}</p>
       <button
         @click="openAdd()"
-        class="mt-4 inline-flex items-center gap-2 rounded-lg bg-cyan-600 text-white px-3.5 py-2 text-sm font-medium hover:bg-cyan-700"
+        class="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#2f5fb6] text-white px-3.5 py-2 text-sm font-medium hover:bg-[#244b91]"
       >
         {{ t('addresses.add') }}
       </button>
@@ -445,7 +445,7 @@ onMounted(async () => {
       <label
         v-for="addr in addresses"
         :key="addr.id"
-        class="group relative block cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md hover:border-cyan-300 transition"
+        class="group relative block cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md hover:border-cyan-300 transition"
       >
         <!-- Selected ring -->
         <span
@@ -453,8 +453,8 @@ onMounted(async () => {
           v-show="selectedId === addr.id"
         />
         <!-- Header -->
-        <div class="flex items-start justify-between">
-          <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-3">
             <input
               type="radio"
               name="selectedAddress"
@@ -464,7 +464,7 @@ onMounted(async () => {
               @change="selectAddress(addr.id)"
             />
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h3 class="text-slate-900 font-semibold">
                   <span v-if="addressTitle(addr)">{{ addressTitle(addr) }} </span>{{ addr.Contact_Person_Name || t('addresses.recipient') }}
                 </h3>
@@ -482,11 +482,11 @@ onMounted(async () => {
           </div>
 
           <!-- Actions -->
-          <div class="flex items-center gap-1">
+          <div class="flex flex-wrap items-center gap-1">
             <button
               type="button"
               @click.stop="openEdit(addr)"
-              class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              class="inline-flex min-h-10 items-center rounded-md px-2 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100"
               :title="t('addresses.edit')"
             >
               <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor"><path d="M3 17.25V21h3.75l11-11.03-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
@@ -494,7 +494,7 @@ onMounted(async () => {
             <button
               type="button"
               @click.stop="requestDelete(addr.id)"
-              class="inline-flex items-center rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+              class="inline-flex min-h-10 items-center rounded-md px-2 py-1 text-sm font-medium text-red-600 hover:bg-red-50"
               :title="t('addresses.delete')"
             >
               <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor"><path d="M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1z"/></svg>
@@ -546,7 +546,7 @@ onMounted(async () => {
 >
   <div
     v-if="modalOpen"
-    class="fixed inset-0 z-50 flex items-center justify-center p-4"
+    class="fixed inset-0 z-[60] flex items-center justify-center p-3"
     @keydown.esc.prevent.stop="closeModal"
   >
     <!-- Backdrop -->
@@ -563,12 +563,13 @@ onMounted(async () => {
     >
       <div
         v-show="modalOpen"
-        class="relative w-full max-w-lg rounded-2xl bg-white shadow-xl ring-1 ring-black/5"
+        class="relative max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-xl bg-white shadow-xl ring-1 ring-black/5"
         role="dialog"
+              :aria-label="isEdit ? t('addresses.editTitle') : t('addresses.addTitle')"
         aria-modal="true"
       >
         <!-- Header -->
-        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-200">
           <h3 class="text-lg font-semibold">
             {{ isEdit ? t('addresses.editTitle') : t('addresses.addTitle') }}
           </h3>
@@ -584,7 +585,7 @@ onMounted(async () => {
         <!-- Body -->
         <form
           @submit.prevent="isEdit ? submitEdit() : submitAdd()"
-          class="px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-4"
+          class="px-4 sm:px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-4"
         >
           <!-- Country -->
           <div class="md:col-span-1">
@@ -660,7 +661,7 @@ onMounted(async () => {
           <!-- Telephone -->
           <div class="md:col-span-2">
             <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.telephone') }}</label>
-            <div class="grid grid-cols-[120px_1fr] gap-2">
+            <div class="grid grid-cols-[120px_1fr] gap-2 max-[400px]:grid-cols-1">
               <div class="relative">
                 <select v-model="form.Telephone_Country_Code" :class="selectCls">
                   <option v-for="item in phoneCountryCodes" :key="item.code" :value="item.code">
@@ -694,13 +695,13 @@ onMounted(async () => {
           </div>
 
           <!-- Footer -->
-          <div class="md:col-span-2 flex justify-end gap-3 pt-2">
+          <div class="md:col-span-2 flex flex-wrap justify-end gap-3 pt-2">
             <button type="button" @click="closeModal" class="px-4 py-2 rounded-lg ring-1 ring-slate-200 hover:bg-slate-50">
               {{ t('common.cancel') }}
             </button>
             <button
               type="submit"
-              class="px-4 py-2 rounded-lg text-white bg-gradient-to-r from-cyan-500 to-teal-600 hover:opacity-90 flex items-center gap-2 disabled:opacity-60"
+              class="px-4 py-2 rounded-lg text-white bg-[#2f5fb6] hover:bg-[#244b91] hover:opacity-90 flex items-center gap-2 disabled:opacity-60"
               :disabled="submitting"
             >
               <span v-if="submitting" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
@@ -716,8 +717,8 @@ onMounted(async () => {
 
     <!-- Delete confirm -->
     <transition name="fade">
-      <div v-if="deleteOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-        <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+      <div v-if="deleteOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-3">
+        <div class="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
           <div class="flex items-start gap-3">
             <div class="mt-0.5 rounded-full bg-red-50 p-2 ring-1 ring-red-200">
               <svg viewBox="0 0 24 24" class="w-5 h-5 text-red-600" fill="currentColor"><path d="M11 15h2v2h-2v-2m0-8h2v6h-2V7m1-5a10 10 0 1010 10A10 10 0 0012 2z"/></svg>
@@ -727,12 +728,12 @@ onMounted(async () => {
               <p class="text-sm text-slate-600">{{ t('addresses.deleteHelp') }}</p>
             </div>
           </div>
-          <div class="mt-4 flex items-center justify-end gap-2">
+          <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
             <button class="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:bg-slate-50" @click="deleteOpen=false">
               {{ t('common.cancel') }}
             </button>
             <button class="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700" @click="confirmDelete" :disabled="submitting">
-              <span v-if="submitting" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full mr-2"></span>
+              <span v-if="submitting" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full me-2"></span>
               {{ t('addresses.delete') }}
             </button>
           </div>

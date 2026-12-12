@@ -4,6 +4,10 @@ definePageMeta({
   middleware: 'auth',
 })
 
+import {
+  BellIcon, ClipboardDocumentListIcon, HeartIcon, LifebuoyIcon,
+  MapPinIcon, StarIcon, UserCircleIcon,
+} from '@heroicons/vue/24/outline'
 import AccountOrders from '~/components/account/AccountOrders.vue'
 import AccountProfile from '~/components/account/AccountProfile.vue'
 import AccountAddresses from '~/components/account/AccountAddresses.vue'
@@ -33,7 +37,7 @@ interface LoyaltyTx {
 
 const { user, customer, isAuthenticated } = useAuth()
 const { $axios, $r2Url } = useNuxtApp()
-const { t } = useStorefrontLocale()
+const { t, locale, localePath } = useStorefrontLocale()
 const route = useRoute()
 const router = useRouter()
 
@@ -117,7 +121,25 @@ const profileImageUrl = computed(() => {
 
 
 type TabKey = 'orders' | 'profile' | 'addresses' | 'tickets' | 'favorites' | 'loyalty' | 'notifications'
-const validTabs: TabKey[] = ['orders', 'profile', 'addresses', 'tickets', 'favorites', 'loyalty', 'notifications']
+const sections = [
+  { key: 'orders', title: 'account.orders', icon: ClipboardDocumentListIcon },
+  { key: 'notifications', title: 'account.notifications', icon: BellIcon },
+  { key: 'profile', title: 'account.profile', icon: UserCircleIcon },
+  { key: 'loyalty', title: 'account.loyalty', icon: StarIcon },
+  { key: 'favorites', title: 'account.favorites', icon: HeartIcon },
+  { key: 'addresses', title: 'account.addresses', icon: MapPinIcon },
+  { key: 'tickets', title: 'account.requests', icon: LifebuoyIcon },
+] as const
+const validTabs: TabKey[] = sections.map(section => section.key)
+const memberSince = computed(() => {
+  const createdAt = user.value?.created_at
+  if (!createdAt) return ''
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(locale.value === 'ar' ? 'ar-OM' : 'en-US', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  })
+})
 const queryTab = (value: unknown): TabKey => validTabs.includes(String(value) as TabKey) ? String(value) as TabKey : 'orders'
 const activeTab = ref<TabKey>(queryTab(route.query.tab))
 const notificationUnreadCount = ref(0)
@@ -271,6 +293,7 @@ const onOrdersPerPageChange = async (pp: number) => {
 
 
 onMounted(async (): Promise<void> => {
+  if (activeTab.value === 'loyalty') void fetchLoyalty()
   await getOrders();
   await getloyalitypoints();
   await fetchNotificationCount();
@@ -285,157 +308,52 @@ onMounted(async (): Promise<void> => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100">
-
-    <!-- Brand strip -->
-    <div class="bg-white/90 border-b border-slate-200">
-      <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-        <img src="https://isc-depot.com/images/logonew1.jpg" alt="ISC" class="h-9" />
-        <span class="text-xs text-slate-500">{{ t('nav.account') }}</span>
+  <div class="account-page mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 sm:mb-7">
+      <div class="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 font-bold text-[#2f5fb6] sm:size-16 sm:text-xl">
+          <img v-if="profileImageUrl" :src="profileImageUrl" alt="" class="size-full object-cover" />
+          <span v-else>{{ profileInitials }}</span>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">
+            {{ t('nav.welcome', { name: user?.User_Name || '' }) }}
+          </h1>
+          <p class="mt-1 text-sm text-slate-600">{{ t('account.manage') }}</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600 sm:gap-4">
+        <span v-if="memberSince" class="text-xs">{{ locale === 'ar' ? 'عضو منذ' : 'Member since' }} {{ memberSince }}</span>
+        <button type="button" class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 font-semibold text-[#2f5fb6] hover:bg-blue-50" @click="activeTab = 'loyalty'">
+          <StarIcon class="size-4" aria-hidden="true" />
+          {{ t('nav.points', { count: points }) }}
+        </button>
       </div>
     </div>
 
-    <!-- Hero -->
-    <section class="relative">
-      <!-- decorative blobs -->
-      <div class="absolute inset-0 overflow-hidden pointer-events-none -z-10" aria-hidden="true">
-        <div class="absolute -top-16 -left-20 h-64 w-64 bg-teal-400/30 blur-3xl rounded-full"></div>
-        <div class="absolute -bottom-20 -right-24 h-72 w-72 bg-cyan-400/30 blur-3xl rounded-full"></div>
-      </div>
-
-      <!-- your actual content -->
-      <div class="relative max-w-7xl mx-auto px-4 pt-8 pb-24">
-        <h1 class="text-2xl md:text-3xl font-bold text-slate-900">{{ t('nav.welcome', { name: user?.User_Name || '' }) }}</h1>
-        <p class="text-sm text-slate-600">{{ t('account.manage') }}</p>
-
-        <!-- Glass profile card -->
-        <div class="mt-6 bg-white/80 backdrop-blur border border-slate-200 rounded-2xl p-5 shadow-lg">
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div class="flex items-center gap-4">
-              <div class="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full bg-cyan-50 text-base font-bold text-cyan-700 ring-2 ring-white shadow">
-                <img
-                  v-if="profileImageUrl"
-                  :src="profileImageUrl"
-                  alt="Profile"
-                  class="h-full w-full object-cover"
-                />
-                <span v-else>{{ profileInitials }}</span>
-              </div>
-              <div>
-                <p class="text-lg font-semibold text-slate-900">{{ user?.User_Name }}</p>
-                <p class="text-xs text-slate-500">Member since <span class="font-medium">{{ new
-                  Date(user?.created_at).toLocaleDateString('en-US', { month: 'long', day: '2-digit', year:'numeric' })
-                    }}</span></p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                class="inline-flex items-center gap-2 rounded-lg bg-amber-50 text-amber-700 px-3 py-1 ring-1 ring-amber-200">
-                <span></span><span class="text-sm font-medium">{{ t('nav.points', { count: points }) }}</span>
-              </span>
-
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Content -->
-    <div class="relative z-20 max-w-7xl mx-auto px-4 -mt-16 pb-12 grid grid-cols-1 md:grid-cols-4 gap-6">
-
-      <!-- Sidebar -->
-      <aside class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 md:sticky md:top-6 h-max">
-        <nav class="mt-6 space-y-1 text-sm font-medium" role="tablist" aria-orientation="vertical">
-          <button role="tab" :aria-selected="activeTab === 'orders'" @click="activeTab = 'orders'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'orders'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">🛒</span>
-            {{ t('account.orders') }}
-            <span class="ml-auto text-xs rounded px-2 py-0.5"
-              :class="activeTab === 'orders' ? 'bg-white text-cyan-700' : 'bg-slate-100 text-slate-600'">
-
-            </span>
-          </button>
-
-          <button role="tab" :aria-selected="activeTab === 'notifications'" @click="activeTab = 'notifications'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'notifications'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">!</span>
-            {{ t('account.notifications') }}
-            <span v-if="notificationUnreadCount > 0" class="ml-auto text-xs rounded px-2 py-0.5 bg-cyan-600 text-white">
+    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-7">
+      <nav :aria-label="t('nav.account')" class="lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:p-2">
+        <select v-model="activeTab" :aria-label="t('nav.account')"
+          class="min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-[#2f5fb6] lg:hidden">
+          <option v-for="item in sections" :key="item.key" :value="item.key">
+            {{ t(item.title) }}{{ item.key === 'notifications' && notificationUnreadCount > 0 ? ' (' + notificationUnreadCount + ')' : '' }}
+          </option>
+        </select>
+        <div class="hidden space-y-1 lg:block">
+          <button v-for="item in sections" :key="item.key" type="button"
+            :aria-current="activeTab === item.key ? 'page' : undefined"
+            class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-semibold transition-colors"
+            :class="activeTab === item.key ? 'bg-[#2f5fb6] text-white' : 'text-slate-700 hover:bg-slate-100'"
+            @click="activeTab = item.key">
+            <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
+            {{ t(item.title) }}
+            <span v-if="item.key === 'notifications' && notificationUnreadCount > 0" class="ms-auto rounded-full bg-blue-50 px-2 py-0.5 text-xs text-[#2f5fb6]">
               {{ notificationUnreadCount }}
             </span>
           </button>
-
-          <button role="tab" :aria-selected="activeTab === 'profile'" @click="activeTab = 'profile'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'profile'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">👤</span>
-            {{ t('account.profile') }}
-            <span class="ml-auto text-xs rounded px-2 py-0.5"
-              :class="activeTab === 'profile' ? 'bg-white text-cyan-700' : 'bg-slate-100 text-slate-600'">
-
-            </span>
-          </button>
-
-          <button role="tab" :aria-selected="activeTab === 'loyalty'" @click="activeTab = 'loyalty'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'loyalty'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">🎖</span>
-            {{ t('account.loyalty') }}
-          </button>
-
-          <button role="tab" :aria-selected="activeTab === 'favorites'" @click="activeTab = 'favorites'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'favorites'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">♡</span>
-            {{ t('account.favorites') }}
-          </button>
-
-          <button role="tab" :aria-selected="activeTab === 'addresses'" @click="activeTab = 'addresses'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'addresses'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">🏠</span>
-            {{ t('account.addresses') }}
-            <span class="ml-auto text-xs rounded px-2 py-0.5"
-              :class="activeTab === 'addresses' ? 'bg-white text-cyan-700' : 'bg-slate-100 text-slate-600'">
-
-            </span>
-          </button>
-
-
-          <button role="tab" :aria-selected="activeTab === 'tickets'" @click="activeTab = 'tickets'"
-            class="w-full flex items-center px-3 py-2 rounded-md transition" :class="activeTab === 'tickets'
-              ? 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200'
-              : 'text-slate-700 hover:bg-slate-50'">
-            <span class="mr-2">🎫</span>
-            {{ t('account.requests') }}
-          </button>
-
-        </nav>
-
-        <div class="mt-6 border-t border-slate-200 pt-4">
-          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ t('footer.orderSupport') }}</p>
-          <div class="mt-2 grid gap-1 text-xs">
-            <NuxtLink to="/policies/shipping" class="text-slate-600 hover:text-cyan-700">{{ t('nav.shipping') }}</NuxtLink>
-            <NuxtLink to="/policies/returns" class="text-slate-600 hover:text-cyan-700">{{ t('footer.returns') }}</NuxtLink>
-            <NuxtLink to="/policies/warranty" class="text-slate-600 hover:text-cyan-700">{{ t('footer.warranty') }}</NuxtLink>
-            <NuxtLink to="/policies/privacy" class="text-slate-600 hover:text-cyan-700">{{ t('footer.privacy') }}</NuxtLink>
-          </div>
         </div>
-      </aside>
-
-
-      <!-- Orders -->
-      <main class="md:col-span-3 space-y-4">
-
-
+      </nav>
+      <main class="min-w-0 space-y-4">
       <AccountOrders
   v-if="activeTab === 'orders'"
   :orders="orders"
@@ -488,17 +406,91 @@ onMounted(async (): Promise<void> => {
 
       </main>
     </div>
-
-
+    <nav :aria-label="t('footer.orderSupport')" class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-4 text-sm">
+      <span class="font-semibold text-slate-900">{{ t('footer.orderSupport') }}</span>
+            <NuxtLink :to="localePath('/policies/shipping')" class="text-slate-600 hover:text-[#2f5fb6] py-2">{{ t('nav.shipping') }}</NuxtLink>
+            <NuxtLink :to="localePath('/policies/returns')" class="text-slate-600 hover:text-[#2f5fb6] py-2">{{ t('footer.returns') }}</NuxtLink>
+            <NuxtLink :to="localePath('/policies/warranty')" class="text-slate-600 hover:text-[#2f5fb6] py-2">{{ t('footer.warranty') }}</NuxtLink>
+            <NuxtLink :to="localePath('/policies/privacy')" class="text-slate-600 hover:text-[#2f5fb6] py-2">{{ t('footer.privacy') }}</NuxtLink>
+    </nav>
   </div>
 </template>
 
 <style scoped>
-.bg-primary {
-  background-color: #00bfa5;
+.account-page {
+  overflow-wrap: anywhere;
 }
 
-.text-primary {
-  color: #00bfa5;
+.account-page :deep(:is(input, textarea, select)) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.account-page :deep(:is(input:not([type='checkbox'], [type='radio']), textarea, select)) {
+  min-height: 2.625rem;
+}
+
+.account-page :deep(h2) {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+@media (max-width: 47.99rem) {
+  .account-page :deep(:is(input, textarea, select)) {
+    font-size: 1rem;
+  }
+}
+
+/* Use the column labels next to their values when the table cannot fit. */
+@media (max-width: 55rem), (min-width: 64rem) and (max-width: 72rem) {
+  .account-page :deep(.account-records),
+  .account-page :deep(.account-records tbody),
+  .account-page :deep(.account-records tr),
+  .account-page :deep(.account-records td) {
+    display: block;
+    width: 100%;
+  }
+
+  .account-page :deep(.account-records thead) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .account-page :deep(.account-records tr) {
+    padding-block: 0.625rem;
+  }
+
+  .account-page :deep(.account-records td[data-label]) {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    padding: 0.35rem 1rem;
+    text-align: end;
+    white-space: normal;
+  }
+
+  .account-page :deep(.account-records td[data-label]::before) {
+    content: attr(data-label);
+    grid-row: 1 / span 2;
+    align-self: start;
+    text-align: start;
+    color: #475569;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .account-page :deep(.account-records td[data-label] > *) {
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .account-page :deep(.account-records button) {
+    min-height: 2.5rem;
+    margin: 0;
+  }
 }
 </style>
