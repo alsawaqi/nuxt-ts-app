@@ -192,10 +192,10 @@ const deliveryType = computed(() => detail.value?.fulfillment?.type || 'ship')
 const payment = computed(() => detail.value?.payment ?? null)
 const currency = computed(() => detailTotals.value?.currency || payment.value?.currency || 'OMR')
 
+const trackingPickup = computed(() => String(trackingOrder.value?.Delivery_Type || '').toLowerCase() === 'pickup')
 const currentTrackSteps = computed<OrderStatus[]>(() => {
   if (String(trackingOrder.value?.Status).toLowerCase() === 'cancelled') return ['cancelled']
-  const type = String(trackingOrder.value?.Delivery_Type || '').toLowerCase()
-  return type === 'pickup' ? PICKUP_TRACK_STEPS : SHIPPING_TRACK_STEPS
+  return trackingPickup.value ? PICKUP_TRACK_STEPS : SHIPPING_TRACK_STEPS
 })
 
 const activeStepIndex = computed(() =>
@@ -762,15 +762,15 @@ const deliveryLabel = (type?: string | null) => ({
         <div class="grid gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3 text-sm md:grid-cols-3">
           <div>
             <span class="text-slate-500">{{ t('orders.fulfillment') }}:</span>
-            <span class="font-medium text-slate-800">
-              {{ trackingOrder?.Delivery_Type === 'pickup' ? t('orders.localPickup') : (trackingOrder?.Carrier || '-') }}
+            <span class="ms-1 font-medium text-slate-800">
+              {{ trackingPickup ? t('orders.localPickup') : (trackingOrder?.Carrier || '-') }}
             </span>
           </div>
           <div><span class="text-slate-500">{{ t('orders.status') }}:</span> <span class="font-medium text-slate-800">{{ orderStatusLabel(trackingOrder?.Status) }}</span></div>
           <div v-if="currentTrackSteps[0] !== 'cancelled'">
-            <span class="text-slate-500">{{ trackingOrder?.Delivery_Type === 'pickup' ? t('orders.collection') : t('orders.expected') }}</span>
-            <span class="font-medium text-slate-800">
-              {{ trackingOrder?.Delivery_Type === 'pickup' ? t('orders.waitReady') : (trackingOrder?.Expected_Date || '-') }}
+            <span class="text-slate-500">{{ trackingPickup ? t('orders.collection') : t('orders.expected') }}</span>
+            <span class="ms-1 font-medium text-slate-800">
+              {{ trackingPickup ? t('orders.waitReady') : (trackingOrder?.Expected_Date || '-') }}
             </span>
           </div>
         </div>

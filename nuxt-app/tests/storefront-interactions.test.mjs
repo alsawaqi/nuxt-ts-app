@@ -35,6 +35,7 @@ test('tracking shows the actual step, handles cancellation separately and closes
     for (const status of ['Processing', 'Dispatched', 'Delivered', 'Cancelled']) {
       orders.openTracking({ id: 1, Status: status, Delivery_Type: delivery })
       assert.ok(open)
+      assert.equal(orders.trackingPickup.value, delivery === 'Pickup')
       const steps = orders.currentTrackSteps.value
       assert.equal(steps[orders.activeStepIndex.value], status.toLowerCase())
       if (status === 'Cancelled') assert.equal(steps.length, 1)
@@ -64,4 +65,41 @@ test('registration sends one request and reports validation failures for both fi
   assert.equal(page.errors.name, 'Name error')
   assert.equal(page.errors.password, 'Password error')
   assert.equal(page.isFormValid.value, false)
+})
+
+test('the latest seller response initializes a newly selected product exactly once', async () => {
+  const file = new URL('../pages/product/[slug].vue', import.meta.url)
+  const source = readFileSync(file, 'utf8')
+  const start = source.indexOf('watch([slug, () => route.query.vendor_offer_id]')
+  assert.ok(start > 0)
+  const code = ts.transpileModule(source.slice(start, source.indexOf('</script>', start)), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText
+
+  const product = vue.ref('A')
+  const pending = []
+  const loaded = []
+  let change
+  runInNewContext(code, {
+    watch: (_, handler) => { change = handler },
+    slug: vue.ref('A'), product, productRequest: 0, activeIndex: vue.ref(0),
+    backInStockMessage: vue.ref(''), quantity: vue.ref(1), offerLoading: vue.ref(false),
+    resetProductPage: () => { product.value = null },
+    loadProductPage: () => new Promise(resolve => pending.push(resolve)),
+    applyProductPage: page => { product.value = page },
+    loadClientDetails: () => loaded.push(product.value),
+    showError: error => { throw error },
+  })
+  const first = change(['B', 2], ['A', 1])
+  const second = change(['B', 1], ['B', 2])
+  pending[1]('B1')
+  await second
+  pending[0]('B2')
+  await first
+  assert.equal(product.value, 'B1')
+  const third = change(['B', 3], ['B', 1])
+  pending[2]('B3')
+  await third
+  assert.equal(product.value, 'B3')
+  assert.deepEqual(loaded, ['B1'])
 })

@@ -660,9 +660,11 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
   try {
     const page = await loadProductPage()
     if (request !== productRequest) return
+    // A second offer change can overtake the request that cleared the previous product.
+    const needsClientDetails = product.value === null
     applyProductPage(page)
     offerLoading.value = false
-    if (changedProduct) await loadClientDetails()
+    if (needsClientDetails) await loadClientDetails()
   } catch (error) {
     if (request === productRequest) showError(error as any)
   } finally {
