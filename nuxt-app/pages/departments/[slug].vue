@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="mx-auto max-w-7xl px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-7">
+  <main class="store-frame py-5 text-slate-900 [overflow-wrap:anywhere] sm:py-7">
     <nav :aria-label="isArabic ? 'مسار التنقل' : 'Breadcrumb'" class="mb-4">
       <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
         <li>
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6">
-      <div class="min-w-0 scroll-mt-36 lg:sticky lg:top-32" @keydown.esc="closeFilters">
+      <div class="product-refine min-w-0 scroll-mt-36 lg:sticky lg:top-32" @keydown.esc="closeFilters">
         <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
           class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
           :aria-label="showFilters ? t('listing.closeFilters') : t('listing.openFilters')"
@@ -741,7 +741,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-else-if="subsubdepartment?.View_Options === true && visibleRows.length"
-            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 product-tiles">
             <article v-for="row in visibleRows" :key="row.listing_key || row.id" @click="goProduct(row.slug, row.vendor_offer_id)" @keydown.enter="goProduct(row.slug, row.vendor_offer_id)" @keydown.space.prevent="goProduct(row.slug, row.vendor_offer_id)"
               role="link" tabindex="0" :aria-label="t('listing.viewProduct', { name: productName(row) })"
               class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#2f5fb6]">
@@ -849,6 +849,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@media (min-width: 90rem) {
+  .product-tiles { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+  .product-refine { top: clamp(8.5rem, 9.5vw, 10.5rem); }
+}
+
 .price-range-input {
   pointer-events: none;
   appearance: none;

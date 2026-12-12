@@ -82,3 +82,14 @@
     }
   }
 }
+
+/* Shared horizontal edges for navigation, the directory and the footer. */
+.store-frame {
+  width: calc(100% - 2 * clamp(0.75rem, 3.6vw, 8rem));
+  max-width: 202rem;
+  margin-inline: auto;
+}
+
+@media (min-width: 120rem) {
+  .store-header, .store-frame { --store-type: clamp(1rem, 0.6vw, 1.25rem); }
+}

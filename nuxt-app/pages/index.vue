@@ -5,11 +5,11 @@
   })
 import { ref, watch, onMounted, computed } from 'vue'
 import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
-import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
+import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import HomeSlider from '~/components/HomeSlider.vue'
 
 const route = useRoute()
-const { t, isArabic, locale, localePath, categoryName } = useStorefrontLocale()
+const { t, locale, localePath, categoryName } = useStorefrontLocale()
 
 const { $axios, $r2Url } = useNuxtApp();
 const config = useRuntimeConfig()
@@ -218,17 +218,32 @@ const activePieTitle = computed(() => {
   return selectedSubCategoryName.value || t('home.browseFinalCategories')
 })
 
-const activePieSubtitle = computed(() => {
-  if (activePieLevel.value === 'department') return t('home.departmentSubtitle')
-  if (activePieLevel.value === 'subDepartment') return t('home.subDepartmentSubtitle')
-  return t('home.finalCategorySubtitle')
-})
 
-const categoryItems = computed(() => {
+const levelItems = computed(() => {
   if (activePieLevel.value === 'department') return departments.value ?? []
   if (activePieLevel.value === 'subDepartment') return subCategories.value ?? []
   return subSubCategories.value ?? []
 })
+
+// Retain a parent's filter when returning, without applying it to the next level.
+const filtersByPath = ref<Record<string, string>>({})
+const levelPath = computed(() => [selectedDepartment.value, selectedSubCategory.value].join('/'))
+const filterInput = ref<HTMLInputElement>()
+const nameFilter = computed({
+  get: () => filtersByPath.value[levelPath.value] || '',
+  set: (value: string) => { filtersByPath.value[levelPath.value] = value },
+})
+const categoryItems = computed(() => {
+  const query = nameFilter.value.trim().toLowerCase()
+  if (!query) return levelItems.value
+  return levelItems.value.filter(item => getItemName(item).toLowerCase().includes(query))
+})
+watch(nameFilter, () => { hovered.value = null })
+
+function clearFilter() {
+  nameFilter.value = ''
+  filterInput.value?.focus()
+}
 
 const getItemName = (it: any) => {
   if (!it) return ''
@@ -322,7 +337,8 @@ const slices = computed(() => {
 
   return items.map((it: any, i: number) => {
     const start = i * step + gap / 2
-    const end = (i + 1) * step - gap / 2
+    // A full SVG arc with coinciding endpoints disappears when filtering to one result.
+    const end = n === 1 ? 359.999 : (i + 1) * step - gap / 2
     return {
       item: it,
       id: it?.id ?? `${activePieLevel.value}-${i}`,
@@ -333,64 +349,27 @@ const slices = computed(() => {
   })
 })
 
-/** Center label text */
+// Department records can have numeric IDs while deeper levels use strings.
 const selectedDepartmentName = computed(() => {
-  return categoryName(departments.value.find(d => d.id === selectedDepartment.value)) || ''
+  return categoryName(departments.value.find(d => Number(d.id) === selectedDepartment.value)) || ''
 })
 
 const selectedSubCategoryName = computed(() => {
-  return categoryName(subCategories.value.find(s => s.id === selectedSubCategory.value)) || ''
+  return categoryName(subCategories.value.find(s => Number(s.id) === selectedSubCategory.value)) || ''
 })
 
-const pieCrumbs = computed(() => {
-  const crumbs = [
-    {
-      label: t('home.departments'),
-      active: activePieLevel.value === 'department',
-      action: () => { void router.push(categoryLocation()) },
-    },
-  ]
-
-  if (selectedDepartmentName.value) {
-    crumbs.push({
-      label: selectedDepartmentName.value,
-      active: activePieLevel.value === 'subDepartment',
-      action: () => { void router.push(backLocation.value) },
-    })
+const crumbs = computed(() => {
+  const links = [{ label: t('home.departments'), to: categoryLocation() }]
+  if (selectedSubCategory.value && selectedDepartment.value && selectedDepartmentName.value) {
+    links.push({ label: selectedDepartmentName.value, to: categoryLocation(selectedDepartment.value) })
   }
-
-  if (selectedSubCategoryName.value) {
-    crumbs.push({
-      label: selectedSubCategoryName.value,
-      active: activePieLevel.value === 'subSubDepartment',
-      action: () => {
-        hovered.value = null
-      },
-    })
-  }
-
-  return crumbs
+  return links
 })
 </script>
 
 <template>
-  <main class="mx-auto max-w-screen-xl px-3 pb-14 pt-4 sm:px-6 sm:pt-6">
-    <div v-if="atTop && !hideBanner" class="mb-5 flex min-w-0 gap-4 lg:mb-7">
-      <aside v-if="departments.length" class="relative hidden w-[260px] flex-none flex-col rounded-xl border border-slate-200 bg-white p-2 lg:flex">
-        <div class="flex items-center justify-between px-3 py-2 text-sm font-bold text-slate-900">
-          {{ t('home.departments') }}
-          <a href="#categories" class="text-xs font-semibold text-[#2f5fb6] hover:underline">{{ t('common.viewAll') }}</a>
-        </div>
-        <div class="absolute inset-x-2 bottom-2 top-12 overflow-y-auto">
-          <NuxtLink v-for="department in departments" :key="department.id" :to="categoryLocation(department.id)"
-            class="flex min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-[#2f5fb6]">
-            {{ categoryName(department) }}
-            <ChevronRightIcon class="size-4 shrink-0 text-slate-400 rtl:rotate-180" aria-hidden="true" />
-          </NuxtLink>
-        </div>
-      </aside>
-      <HomeSlider class="min-w-0 flex-1 rounded-xl" />
-    </div>
+  <main class="store-frame directory pb-14">
+    <HomeSlider v-if="atTop && !hideBanner" class="directory-banner" />
 
     <section v-if="taxonomyError" role="alert" class="my-6 rounded-xl border bg-white p-6 text-center">
       <p>{{ t('home.loadError') }}</p>
@@ -399,7 +378,7 @@ const pieCrumbs = computed(() => {
 
     <section v-else-if="showingBrands" id="brand">
       <h1 class="mb-5 text-2xl font-bold text-slate-950">{{ t('home.ourBrands') }}</h1>
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+      <div class="directory-grid">
         <div v-for="brand in productBrands" :key="brand.id" class="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center text-sm font-semibold">
           <StorefrontImage :src="imageSrc(brand.Brands_Image_Path)" alt="" class="h-16 w-full object-contain" />
           {{ brand.Brand_Name || brand.name }}
@@ -408,20 +387,36 @@ const pieCrumbs = computed(() => {
     </section>
 
     <section v-else id="categories" :aria-busy="loadingCategories">
-      <NuxtLink v-if="selectedDepartment" :to="backLocation" class="mb-1 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2f5fb6] hover:underline">
-        <ChevronRightIcon aria-hidden="true" class="size-4 rotate-180 rtl:rotate-0" />
-        {{ t('common.back') }}
-        <span v-if="selectedSubCategory && selectedDepartmentName"> · {{ selectedDepartmentName }}</span>
-      </NuxtLink>
+      <nav v-if="selectedDepartment" class="directory-trail" :aria-label="t('home.categoryPath')">
+        <NuxtLink :to="backLocation" class="directory-back">
+          <ChevronRightIcon class="size-4 rotate-180 rtl:rotate-0" aria-hidden="true" />
+          {{ t('common.back') }}
+        </NuxtLink>
+        <template v-for="(crumb, index) in crumbs" :key="index">
+          <NuxtLink :to="crumb.to">{{ crumb.label }}</NuxtLink>
+          <ChevronRightIcon v-if="index < crumbs.length - 1" class="size-4 shrink-0 text-slate-400 rtl:rotate-180" aria-hidden="true" />
+        </template>
+        <span aria-current="page" class="sr-only">{{ activePieTitle }}</span>
+      </nav>
 
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <h1 class="text-xl font-bold text-slate-950 sm:text-2xl">{{ atTop ? t('home.departments') : activePieTitle }}</h1>
-        <div class="hidden h-px flex-1 bg-slate-200 sm:block"></div>
-        <div class="ms-auto flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+      <div class="directory-toolbar" :class="{ nested: !atTop }">
+        <div class="directory-title">
+          <h1>{{ atTop ? t('home.shopByCategory') : activePieTitle }}</h1>
+          <span v-if="!loadingCategories && !loadError" class="directory-count" role="status">
+            {{ nameFilter.trim() ? categoryItems.length + ' / ' : '' }}{{ levelItems.length }}
+          </span>
+        </div>
+        <div v-if="levelItems.length && !loadingCategories && !loadError" class="directory-filter">
+          <MagnifyingGlassIcon class="size-5 shrink-0 text-slate-500" aria-hidden="true" />
+          <input ref="filterInput" v-model="nameFilter" type="text" :placeholder="t('home.filterLevel')"
+            :aria-label="t('home.filterLevel')" autocomplete="off" @keydown.esc="clearFilter" />
+          <button v-if="nameFilter" type="button" @click="clearFilter" :aria-label="t('common.clearAll')">
+            <XMarkIcon class="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="directory-views">
           <button v-for="view in views" :key="view.name" type="button" :aria-label="t(view.label)" :title="t(view.label)"
-            :aria-pressed="viewMode === view.name" @click="viewMode = view.name"
-            class="grid size-10 place-items-center rounded-md"
-            :class="viewMode === view.name ? 'bg-[#2f5fb6] text-white' : 'text-slate-600 hover:bg-slate-100'">
+            :aria-pressed="viewMode === view.name" @click="viewMode = view.name">
             <component :is="view.icon" class="size-5" aria-hidden="true" />
           </button>
         </div>
@@ -432,48 +427,19 @@ const pieCrumbs = computed(() => {
         <button type="button" class="mt-3 rounded-lg bg-[#2f5fb6] px-5 py-3 text-white" @click="loadCategories">{{ t('common.retry') }}</button>
       </div>
       <p v-else-if="loadingCategories" role="status" class="py-12 text-center text-slate-600">{{ t('common.loading') }}</p>
+      <div v-else-if="!categoryItems.length && nameFilter.trim()" class="py-12 text-center text-slate-600">
+        <p role="status">{{ t('home.noMatches') }}</p>
+        <button type="button" class="mt-2 min-h-11 font-semibold text-blue-700 underline" @click="clearFilter">
+          {{ t('common.clearAll') }}
+        </button>
+      </div>
       <p v-else-if="!categoryItems.length" class="py-12 text-center text-slate-600">{{ pieEmptyMessage }}</p>
       <div v-else-if="viewMode === 'pie'" class="w-full py-5">
         <div class="relative overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
           <span class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#2F5FB6] via-[#07B6C6] to-emerald-500"></span>
 
           <div class="p-4 sm:p-5 lg:p-6">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-                  <template v-for="(crumb, index) in pieCrumbs" :key="crumb.label">
-                    <button type="button" @click="crumb.action()" :disabled="crumb.active"
-                      class="rounded-full px-3 py-1 transition-colors"
-                      :class="crumb.active
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'">
-                      {{ crumb.label }}
-                    </button>
-                    <span v-if="index < pieCrumbs.length - 1" class="text-slate-300">/</span>
-                  </template>
-                </div>
-
-                <h3 class="mt-3 text-xl sm:text-2xl font-bold text-slate-900">
-                  {{ activePieTitle }}
-                </h3>
-                <p class="mt-1 text-sm text-slate-500">
-                  {{ activePieSubtitle }}
-                </p>
-              </div>
-
-              <div class="flex flex-wrap gap-2">
-                <button v-if="selectedDepartment" type="button" @click="goBack"
-                  class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50">
-                  {{ t('common.back') }}
-                </button>
-                <button v-if="selectedDepartment" type="button" @click="resetToMainCategory"
-                  class="rounded-xl bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">
-                  {{ t('home.departments') }}
-                </button>
-              </div>
-            </div>
-
-            <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(280px,420px)_1fr] lg:items-center">
+            <div class="grid gap-6 lg:grid-cols-[minmax(280px,420px)_1fr] lg:items-center">
               <div class="relative mx-auto w-full max-w-[420px]">
                 <div v-if="loadingCategories"
                   class="absolute inset-6 z-10 grid place-items-center rounded-full bg-white/80 backdrop-blur-sm">
@@ -492,7 +458,7 @@ const pieCrumbs = computed(() => {
                     :class="[
                       hovered === i ? 'scale-[1.055] drop-shadow-lg' : '',
                       hovered !== null && hovered !== i ? 'opacity-35' : 'opacity-100'
-                    ]" tabindex="0" @mouseenter="hovered = i" @mouseleave="hovered = null"
+                    ]" role="button" :aria-label="s.label" tabindex="0" @keydown.space.prevent="onSliceClick(s.item)" @mouseenter="hovered = i" @mouseleave="hovered = null"
                     @focus="hovered = i" @blur="hovered = null" @click="onSliceClick(s.item)"
                     @keyup.enter="onSliceClick(s.item)" style="transform-origin: 120px 120px;">
                     <path :d="s.d" :fill="s.color" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" />
@@ -526,7 +492,7 @@ const pieCrumbs = computed(() => {
                   {{ pieEmptyMessage }}
                 </div>
 
-                <TransitionGroup v-else name="pie-list" tag="div" class="grid min-w-0 gap-2 sm:grid-cols-2">
+                <TransitionGroup v-else name="pie-list" tag="div" class="grid min-w-0 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
                   <button v-for="(s, i) in slices" :key="`list-${activePieLevel}-${s.id}`" type="button"
                     @mouseenter="hovered = i" @mouseleave="hovered = null" @focus="hovered = i" @blur="hovered = null"
                     @click="onSliceClick(s.item)" class="group flex min-h-[66px] items-center gap-3 rounded-2xl border bg-white p-3 text-start transition-all duration-200
@@ -553,19 +519,19 @@ const pieCrumbs = computed(() => {
         </div>
       </div>
 
-      <div v-else :class="viewMode === 'grid'
-        ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-6'
-        : 'divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white'">
+
+      <div v-else :class="viewMode === 'grid' ? 'directory-grid' : 'directory-list'">
         <NuxtLink v-for="(item, index) in categoryItems" :key="item.id" :to="itemLocation(item)"
-          class="group flex min-w-0 items-center gap-3 rounded-xl p-3 text-sm font-semibold text-slate-900 transition hover:border-blue-300 hover:text-[#244c94] motion-reduce:transition-none"
-          :class="viewMode === 'grid'
-            ? 'flex-col border border-slate-200 bg-white pb-4 text-center hover:shadow-md'
-            : 'hover:bg-slate-50'">
-          <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
-            :class="viewMode === 'grid' ? 'aspect-[4/3] h-auto w-full' : 'size-14 shrink-0'"
-            class="rounded-lg object-contain" />
-          <span>{{ getItemName(item) }}</span>
-          <ChevronRightIcon v-if="viewMode === 'list'" aria-hidden="true" class="ms-auto size-5 shrink-0 text-slate-400 rtl:rotate-180" />
+          class="directory-item" :prefetch="false">
+          <div class="directory-image">
+            <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
+              :sizes="viewMode === 'grid' ? '50vw sm:33vw md:25vw lg:240px xl:300px' : '72px'"
+              :width="400" :height="400" class="size-full object-cover" />
+          </div>
+          <div class="directory-caption">
+            <span>{{ getItemName(item) }}</span>
+            <ChevronRightIcon class="size-[1.1em] shrink-0 text-[#225cc1] rtl:rotate-180" aria-hidden="true" />
+          </div>
         </NuxtLink>
       </div>
       <button v-if="atTop" type="button" @click="hideBanner = !hideBanner"
@@ -578,6 +544,108 @@ const pieCrumbs = computed(() => {
 </template>
 
 <style scoped>
+.directory {
+  --gap: clamp(0.875rem, 1.08vw, 1.65rem);
+  --outline: #dbe2ed;
+  --control: clamp(2.875rem, 2.65vw, 3.625rem);
+  padding-top: clamp(1rem, 1.45vw, 2.25rem);
+  color: #10223e;
+}
+.directory-banner {
+  margin-bottom: clamp(1.25rem, 1.9vw, 2.125rem);
+  border-radius: clamp(0.75rem, 0.75vw, 1.25rem);
+}
+#categories { scroll-margin-top: 2rem; }
+.directory-toolbar, .directory-trail, .directory-title, .directory-caption, .directory-back,
+.directory-filter, .directory-views { display: flex; align-items: center; }
+.directory-trail {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-weight: 550;
+  font-size: var(--store-type, 0.95rem);
+  color: #2155a8;
+}
+.directory-trail a { padding-block: 0.55rem; }
+.directory-trail a:hover { text-decoration: underline; }
+.directory-back { gap: 0.25rem; padding-inline-end: 1rem; margin-inline-end: 0.5rem; border-inline-end: 1px solid #cad3e0; }
+.directory-toolbar { flex-wrap: wrap; gap: 0.875rem; margin-bottom: clamp(1rem, 1.3vw, 2rem); }
+.directory-title { gap: 0.8rem; margin-inline-end: auto; min-width: 0; }
+.directory-title h1 { font-size: clamp(1.625rem, 1.95vw, 2.875rem); font-weight: 750; line-height: 1.2; text-wrap: balance; }
+.directory-title h1:dir(ltr) { letter-spacing: -0.025em; }
+.directory-count { flex: none; padding: 0.2em 0.58em; background: #e5edf9; color: #214e93; font-size: clamp(0.88rem, 0.8vw, 1.125rem); font-weight: 650; border-radius: 0.45em; }
+.directory-filter, .directory-views { height: var(--control); border-radius: 0.6rem; background: white; border: 1px solid #cdd7e6; }
+.directory-filter { width: clamp(15rem, 21vw, 29rem); padding-inline-start: 0.875rem; gap: 0.625rem; }
+.directory-filter:focus-within { border-color: #205cc5; box-shadow: 0 0 0 2px #2265be24; }
+.directory-filter input { min-width: 0; flex: 1; height: 100%; outline: none; font-size: clamp(1rem, 0.75vw, 1.25rem); }
+.directory-filter input::placeholder { color: #61718a; }
+.directory-views { padding: 3px; gap: 2px; }
+.directory-views button, .directory-filter button { height: 100%; width: calc(var(--control) - 4px); display: grid; place-items: center; border-radius: 0.4rem; color: #455873; }
+.directory-views button:hover, .directory-filter button:hover { background: #eef4fc; }
+.directory-views button[aria-pressed="true"] { background: #205cc5; color: white; }
+.directory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(12rem, 14.2vw, 15rem), 1fr));
+  gap: var(--gap);
+}
+.directory-item {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: white;
+  border: 1px solid var(--outline);
+  box-shadow: 0 2px 3px #132a4b05;
+  font-size: clamp(0.95rem, 0.85vw, 1.125rem);
+  font-weight: 650;
+  line-height: 1.34;
+  transition: border-color .18s, box-shadow .18s;
+}
+.directory-grid .directory-item { flex-direction: column; }
+.directory-image { width: 100%; aspect-ratio: 1.76; overflow: hidden; background: #edf1f7; }
+.directory-image :deep(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.directory-image :deep(img[src*="placeholder"]) { object-fit: contain; padding: 8%; }
+.directory-caption { flex: 1; justify-content: space-between; gap: 0.3em; padding: 0.8em; min-height: 4.2em; }
+.directory-caption span { overflow-wrap: anywhere; }
+.directory-caption svg { stroke-width: 2.25; }
+.directory-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); gap: 0.75rem; }
+.directory-list .directory-item { align-items: center; padding-inline-start: 0.5rem; padding-block: 0.45rem; }
+.directory-list .directory-image { flex: none; width: 4rem; height: 4rem; border-radius: 0.4rem; }
+.directory-item:hover, .directory-item:focus-visible { color: #194fae; border-color: #7da8e3; box-shadow: 0 5px 16px #103e7712; }
+@media (prefers-reduced-motion: no-preference) {
+  .directory-image :deep(img) { transition: transform 0.24s ease-out; }
+  .directory-item:hover .directory-image :deep(img) { transform: scale(1.035); }
+}
+@media (max-width: 49.99rem) {
+  .directory-title { width: 100%; }
+  .directory-title h1 { min-width: 0; }
+  .directory-toolbar { gap: 0.75rem; }
+  .directory-filter { width: auto; flex: 1; min-width: 0; }
+  .directory-views { margin-inline-start: auto; }
+}
+@media (max-width: 39.99rem) {
+  .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .directory-title h1 { font-size: 1.35rem; }
+  .directory-image { aspect-ratio: 1.45; }
+  .directory-item { font-size: 0.875rem; border-radius: 0.625rem; }
+  .directory-caption { padding: 0.7rem; gap: 0.2rem; }
+  .directory-grid .directory-caption svg { display: none; }
+  .directory-filter { padding-inline-start: 0.625rem; gap: 0.375rem; }
+  .directory-trail { gap: 0.375rem; font-size: 0.875rem; }
+}
+@media (max-width: 26rem) {
+  .directory-filter { flex-basis: 100%; }
+  .directory-title { width: auto; flex: 1; gap: 0.5rem; }
+  .directory-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .directory-views { grid-column: 2; grid-row: 1; }
+  .directory-filter { grid-column: 1 / -1; }
+  .directory-title h1 { font-size: 1.125rem; }
+  .directory-title { flex-wrap: nowrap; }
+  .directory-toolbar.nested .directory-title { grid-column: 1 / -1; flex-wrap: nowrap; }
+  .directory-toolbar.nested .directory-filter { grid-column: 1; padding-inline-start: 0.5rem; }
+  .directory-toolbar.nested .directory-views { grid-row: 2; }
+
+}
 .pie-list-enter-active,
 .pie-list-leave-active {
   transition: opacity .18s ease, transform .18s ease;

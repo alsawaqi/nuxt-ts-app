@@ -5,7 +5,7 @@ const currentYear = new Date().getFullYear()
 
 <template>
   <footer class="bg-[#101f39] text-sm text-slate-200">
-    <div class="mx-auto max-w-screen-xl px-4 py-8 sm:px-6">
+    <div class="store-frame py-8">
       <div class="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
         <div class="sm:col-span-2">
           <NuxtLink :to="localePath('/')" class="inline-flex items-center gap-3 font-semibold text-white">
