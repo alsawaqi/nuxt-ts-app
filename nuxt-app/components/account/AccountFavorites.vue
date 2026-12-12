@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useCartStore } from '~/stores/cart'
-import * as Toastification from 'vue-toastification'
 
-const { $axios, $r2Url } = useNuxtApp()
+const { $toast: toast, $axios, $r2Url } = useNuxtApp()
 const cart = useCartStore()
-const toast = Toastification.useToast()
 const { t, productName } = useStorefrontLocale()
 
 interface FavImg { Image_Path: string }

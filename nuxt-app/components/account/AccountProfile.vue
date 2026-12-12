@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { isAxiosError } from 'axios'
-import * as Toastification from 'vue-toastification'
 import { useUserStore } from '~/stores/user'
 
 type UserLite = {
@@ -18,8 +17,7 @@ const props = defineProps<{
   loading?: boolean
 }>()
 
-const { $axios } = useNuxtApp()
-const toast = Toastification.useToast()
+const { $toast: toast, $axios } = useNuxtApp()
 const userStore = useUserStore()
 const { t } = useStorefrontLocale()
 const { phoneCountryCodes, digitsOnly, normalizePhoneCode } = usePhoneCountryCodes()

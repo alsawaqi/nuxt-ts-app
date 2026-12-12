@@ -23,6 +23,12 @@ let feedMode = 'fail'
 let feedRequests = 0
 
 const apiServer = createServer((request, response) => {
+  if (request.url === '/api/user' && request.headers.cookie === 'token=smoke-shopper') {
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ user: { id: 1, User_Name: 'Smoke Shopper' }, customer: { id: 1 } }))
+    return
+  }
+
   if (request.url !== '/api/seo/sitemap') {
     response.writeHead(404, { 'content-type': 'application/json' })
     response.end('{"message":"Not found"}')
@@ -67,6 +73,7 @@ const storefront = spawn(process.execPath, [outputEntry], {
     NITRO_PORT: String(storefrontPort),
     NODE_ENV: 'production',
     NUXT_PUBLIC_API_BASE: `http://127.0.0.1:${apiPort}`,
+    NUXT_API_BASE_INTERNAL: `http://127.0.0.1:${apiPort}`,
     NUXT_PUBLIC_SITE_URL: 'https://avinaq.com',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
@@ -79,9 +86,10 @@ storefront.stderr.on('data', (chunk) => {
   serverLogs += chunk
 })
 
-const request = (pathname) => fetch(`http://127.0.0.1:${storefrontPort}${pathname}`, {
+const request = (pathname, headers = {}) => fetch(`http://127.0.0.1:${storefrontPort}${pathname}`, {
   redirect: 'manual',
   headers: {
+    ...headers,
     host: 'avinaq.com',
     'x-forwarded-host': 'avinaq.com',
     'x-forwarded-proto': 'https',
@@ -135,7 +143,15 @@ try {
   assert.equal(cachedSitemap.status, 200, 'A complete cached sitemap should remain available.')
   assert.equal(feedRequests, requestsAfterSuccess, 'The fresh cached response should avoid another API request.')
 
-  console.log('Built SEO smoke checks passed.')
+  // Direct navigation must render each protected tab without evaluating browser-only plugins.
+  for (const tab of ['profile', 'addresses', 'favorites']) {
+    const route = '/account?tab=' + tab
+    const page = await request(route, { cookie: 'token=smoke-shopper' })
+    assert.equal(page.status, 200, 'Expected a server-rendered account tab: ' + tab)
+    assert.match(await page.text(), /Smoke Shopper/)
+  }
+
+  console.log('Built SEO and account smoke checks passed.')
 } finally {
   storefront.kill('SIGTERM')
   if (storefront.exitCode == null) {

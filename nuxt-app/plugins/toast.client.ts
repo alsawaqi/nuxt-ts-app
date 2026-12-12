@@ -1,4 +1,4 @@
-import Toast from 'vue-toastification'
+import Toast, { useToast } from 'vue-toastification'
 import 'vue-toastification/dist/index.css'
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -10,4 +10,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     pauseOnHover: true,
     draggable: true,
   })
+
+  // Account pages are server rendered. Create the notification API only in the browser.
+  return { provide: { toast: useToast() } }
 })

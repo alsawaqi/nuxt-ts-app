@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import * as Toastification from 'vue-toastification'
 
 type Option = { id: number; Country_Name?: string; Region_Name?: string; District_Name?: string; City_Name?: string }
 
@@ -28,10 +27,9 @@ type Address = {
   city?: { City_Name: string } | null
 }
 
-const { $axios } = useNuxtApp()
+const { $toast: toast, $axios } = useNuxtApp()
 const { isAuthenticated } = useAuth()
 const { t, field } = useStorefrontLocale()
-const toast = Toastification.useToast()
 const { phoneCountryCodes, digitsOnly, normalizePhoneCode, formatPhone } = usePhoneCountryCodes()
 const toId = (v: any) => (v === null || v === undefined || v === '' ? '' : Number(v))
 
