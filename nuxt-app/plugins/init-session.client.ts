@@ -8,21 +8,30 @@ export default defineNuxtPlugin(() => {
   const loyalty = useLoyaltyStore()
   const userStore = useUserStore()
 
-  watch(
-    () => userStore.isAuthenticated,
-    async (authed) => {
-      try {
-        await cart.loadCart()
-      } catch (error) {
-        console.error('Failed to initialize cart:', error)
-      }
+  // The header starts with the server-rendered points and cart count.
+  // Wait for the async layout before applying customer-specific updates.
+  onNuxtReady(() => {
+    watch(
+      () => userStore.isAuthenticated,
+      async (authed, previousAuth) => {
+        // The cart page loads after mount and checks payment recovery first.
+        // A competing response here can change server-rendered rows during hydration.
+        const onCartPage = ['/cart', '/cart/'].includes(window.location.pathname)
+        if (previousAuth !== undefined || !onCartPage) {
+          try {
+            await cart.loadCart()
+          } catch (error) {
+            console.error('Failed to initialize cart:', error)
+          }
+        }
 
-      if (authed) {
-        await loyalty.refresh()
-      } else {
-        loyalty.clear()
-      }
-    },
-    { immediate: true },
-  )
+        if (authed) {
+          await loyalty.refresh()
+        } else {
+          loyalty.clear()
+        }
+      },
+      { immediate: true },
+    )
+  })
 })

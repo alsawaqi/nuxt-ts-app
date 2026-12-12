@@ -71,3 +71,20 @@ test('cart quantity writes remain optimistic while checkout waits for confirmati
   assert.match(cartPage, /cartActionBlocked = computed\(\(\) => cartMutationInFlight\.value \|\| cart\.quantitySyncPending\)/)
   assert.match(cartPage, /cart\.quantitySyncPending \? t\('cart\.updatingCart'\)/)
 })
+
+test('cart preserves address preferences during loading and temporary failures', async () => {
+  const cart = await source('pages/cart/index.vue')
+  const start = cart.indexOf('watch(() => cart.selectedAddressId,')
+  const selection = cart.slice(start, cart.indexOf('watch(() => cart.selectedLocationId,', start))
+  assert.match(selection, /if \(!isClient \|\| addressListLoading\.value \|\| addressListError\.value\) return/)
+  assert.match(cart, /preferredAddressId \?\?= cart\.selectedAddressId\s+addressListError\.value = true\s+cart\.selectedAddressId = null/)
+  assert.match(cart, /preferredAddress\?\.id \?\? defaultAddress\?\.id \?\? storedAddress\?\.id/)
+})
+
+test('home category grids and lists pass missing paths through the image fallback', async () => {
+  const home = await source('pages/index.vue')
+  for (const item of ['department', 'sub', 'subSub']) {
+    assert.equal(home.split('imageSrc(getItemImage(' + item + '))').length - 1, 2)
+  }
+  assert.ok(home.includes('imageSrc(brand.Brands_Image_Path)'))
+})

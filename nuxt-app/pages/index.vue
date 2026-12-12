@@ -996,7 +996,7 @@ onMounted(async () => {
                       <!-- Image area -->
                       <div class="aspect-[5/4] w-full rounded-xl bg-slate-50 relative grid place-items-center
                                               ring-1 ring-slate-100 overflow-hidden">
-                        <StorefrontImage :src="`${$r2Url}/` + department.Image_path" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
+                        <StorefrontImage :src="imageSrc(getItemImage(department))" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
                       </div>
 
                       <!-- Title -->
@@ -1018,7 +1018,7 @@ onMounted(async () => {
               <div v-else class="flex flex-col divide-y divide-gray-200 bg-white rounded-md ring-1 ring-gray-300">
                 <div v-for="(department, imageIndex) in prodcutsDepartments" :key="department.id" @click="fetchSubCategories(department.id)"
                   class="flex items-center gap-4 p-4 cursor-pointer hover:bg-gray-50">
-                  <StorefrontImage :src="`${$r2Url}/` + department.Image_path" alt="" class="h-16 w-16 object-contain"  />
+                  <StorefrontImage :src="imageSrc(getItemImage(department))" alt="" class="h-16 w-16 object-contain"  />
                   <span class="text-base font-medium text-gray-800">{{ categoryName(department) }}</span>
                 </div>
               </div>
@@ -1037,7 +1037,7 @@ onMounted(async () => {
                     <div class="flex h-full flex-col p-4">
                       <div class="aspect-[5/4] w-full rounded-xl bg-slate-50 relative grid place-items-center
                           ring-1 ring-slate-100 overflow-hidden">
-                        <StorefrontImage :src="`${$r2Url}/` + sub.Image_path" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
+                        <StorefrontImage :src="imageSrc(getItemImage(sub))" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
                       </div>
 
                       <h3 class="mt-3 min-h-10 text-[13px] sm:text-[14px] leading-5 font-semibold text-slate-800 line-clamp-2">
@@ -1057,7 +1057,7 @@ onMounted(async () => {
               <div v-else class="flex flex-col divide-y divide-gray-200 bg-white rounded-md ring-1 ring-gray-300">
                 <button v-for="(sub, imageIndex) in subCategories" :key="sub.id" @click="fetchSubSubCategories(sub.id)"
                   class="flex items-center gap-4 p-4 text-left hover:bg-gray-50">
-                  <StorefrontImage :src="`${$r2Url}/` + sub.Image_path" alt="" class="h-16 w-16 object-contain"  />
+                  <StorefrontImage :src="imageSrc(getItemImage(sub))" alt="" class="h-16 w-16 object-contain"  />
                   <span class="text-base font-medium text-gray-800">{{ categoryName(sub) }}</span>
                 </button>
               </div>
@@ -1083,7 +1083,7 @@ onMounted(async () => {
                     <div class="flex h-full flex-col p-4">
                       <div class="aspect-[5/4] w-full rounded-xl bg-slate-50 relative grid place-items-center
                           ring-1 ring-slate-100 overflow-hidden">
-                        <StorefrontImage :src="`${$r2Url}/` + subSub.Image_Path" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
+                        <StorefrontImage :src="imageSrc(getItemImage(subSub))" alt="" :loading="imageIndex < 2 ? 'eager' : 'lazy'" :fetchpriority="imageIndex === 0 ? 'high' : 'auto'" class="absolute inset-0 h-full w-full object-contain p-1"  />
                       </div>
 
                       <h3 class="mt-3 min-h-10 text-[13px] sm:text-[14px] leading-5 font-semibold text-slate-800 line-clamp-2">
@@ -1109,7 +1109,7 @@ onMounted(async () => {
                     subSubId: subSub.id
                   }
                 }" class="flex items-center gap-4 p-4 hover:bg-gray-50">
-                  <StorefrontImage :src="`${$r2Url}/` + subSub.Image_Path" alt="" class="h-16 w-16 object-contain"  />
+                  <StorefrontImage :src="imageSrc(getItemImage(subSub))" alt="" class="h-16 w-16 object-contain"  />
                   <span class="text-base font-medium text-gray-800">
                     {{ categoryName(subSub) }}
                   </span>
@@ -1137,7 +1137,7 @@ onMounted(async () => {
 
         <div v-for="brand in productBrands"
           class="flex-shrink-0 w-32 h-20 bg-white rounded shadow flex items-center justify-center p-2">
-          <StorefrontImage :src="`${$r2Url}/` + brand.Brands_Image_Path" alt="DeWalt" class="h-full object-contain" />
+          <StorefrontImage :src="imageSrc(brand.Brands_Image_Path)" alt="DeWalt" class="h-full object-contain" />
         </div>
 
 

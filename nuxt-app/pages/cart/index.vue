@@ -713,7 +713,7 @@ const {
 
 const isDefaultAddress = (address: any) => Boolean(address?.is_default || address?.Is_Default)
 
-let newlySavedAddressId: number | null = null
+let preferredAddressId: number | null = null
 const fetchAddresses = async () => {
   if (!isAuthenticated.value) return
 
@@ -728,11 +728,13 @@ const fetchAddresses = async () => {
     const storedAddress = stored
       ? addresses.value.find(address => Number(address.id) === Number(stored))
       : null
-    const createdAddress = addresses.value.find(address => Number(address.id) === newlySavedAddressId)
-    const candidate = createdAddress?.id ?? defaultAddress?.id ?? storedAddress?.id ?? addresses.value[0]?.id
+    const preferredAddress = addresses.value.find(address => Number(address.id) === preferredAddressId)
+    const candidate = preferredAddress?.id ?? defaultAddress?.id ?? storedAddress?.id ?? addresses.value[0]?.id
     cart.selectedAddressId = candidate ? Number(candidate) : null
-    newlySavedAddressId = null
+    preferredAddressId = null
   } catch {
+    // Invalidate the current quote, but remember the choice for a successful retry.
+    preferredAddressId ??= cart.selectedAddressId
     addressListError.value = true
     cart.selectedAddressId = null
   } finally {
@@ -821,7 +823,7 @@ const cleanTelephone = () => {
 const submitAddress = async () => {
   const created = await saveAddress()
   if (!created) return
-  newlySavedAddressId = created.id
+  preferredAddressId = created.id
   closeModal()
   await fetchAddresses()
 }
@@ -836,7 +838,7 @@ const onRemoveItem = async (id: number, vendorOfferId: number | null = null) => 
 
 
 watch(() => cart.selectedAddressId, (id) => {
-  if (!isClient) return
+  if (!isClient || addressListLoading.value || addressListError.value) return
   if (id) localStorage.setItem('selected_address_id', String(id))
   else localStorage.removeItem('selected_address_id')
 }, { immediate: true })
