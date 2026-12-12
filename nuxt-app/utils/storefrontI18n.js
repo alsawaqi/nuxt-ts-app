@@ -1304,18 +1304,21 @@ export const productDescription = (product, locale = 'en') => localizedField(
   ''
 )
 
-export const categoryDisplayName = (category, locale = 'en') => localizedField(
-  category,
-  [
-    'Product_Department_Name',
-    'Sub_Department_Name',
-    'Product_Sub_Sub_Department_Name',
-    'name',
-    'Search_Title',
-  ],
-  locale,
-  ''
-)
+const categoryFields = [
+  'Product_Department_Name',
+  'Sub_Department_Name',
+  'Product_Sub_Sub_Department_Name',
+  'name',
+  'Search_Title',
+]
+
+export const categoryDisplayName = (category, locale = 'en') => {
+  const name = localizedField(category, categoryFields, locale)
+  // Some imported categories use a period for a missing translation.
+  if (!/^[.\s]+$/.test(name)) return name
+  const alternate = localizedField(category, categoryFields, locale === 'ar' ? 'en' : 'ar')
+  return /^[.\s]+$/.test(alternate) ? '' : alternate
+}
 
 export const categoryDescription = (category, locale = 'en') => localizedField(
   category,

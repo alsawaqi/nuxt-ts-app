@@ -6,6 +6,15 @@ import { setImmediate } from 'node:timers/promises'
 import ts from 'typescript'
 import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
+import { categoryDisplayName } from '../utils/storefrontI18n.js'
+
+test('category labels fall back to the real name for a dot placeholder', () => {
+  const row = { Product_Sub_Sub_Department_Name: 'Air Compressor Accessories', Product_Sub_Sub_Department_Name_Ar: ' . ' }
+  assert.equal(categoryDisplayName(row, 'ar'), 'Air Compressor Accessories')
+  assert.equal(categoryDisplayName(row, 'en'), 'Air Compressor Accessories')
+  assert.equal(categoryDisplayName({ ...row, Product_Sub_Sub_Department_Name_Ar: 'ملحقات' }, 'ar'), 'ملحقات')
+  assert.equal(categoryDisplayName({ name: '.' }, 'ar'), '')
+})
 
 async function catalogue() {
   const file = new URL('../pages/index.vue', import.meta.url)
