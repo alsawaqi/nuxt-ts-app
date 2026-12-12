@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6">
-      <div class="product-refine min-w-0 scroll-mt-36 lg:sticky lg:top-32" @keydown.esc="closeFilters">
+      <div class="product-refine min-w-0 scroll-mt-36 lg:sticky" @keydown.esc="closeFilters">
         <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
           class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
           :aria-label="showFilters ? t('listing.closeFilters') : t('listing.openFilters')"
@@ -543,14 +543,14 @@ onBeforeUnmount(() => {
           <span>{{ showFilters ? t('common.close') : '+' }}</span>
         </button>
         <aside id="product-filters" :aria-label="t('listing.filters')" :class="{ hidden: !showFilters }"
-          class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:block">
-          <div class="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
+          class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:flex lg:flex-col">
+          <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
             <h2 class="font-bold">{{ t('listing.filters') }}</h2>
             <button type="button" @click="clearAllFilters" class="min-h-10 text-sm font-medium text-[#2f5fb6] hover:underline">
               {{ t('common.clearAll') }}
             </button>
           </div>
-          <div class="max-h-[55dvh] overflow-auto overscroll-contain p-3 lg:max-h-[max(12rem,calc(100dvh-13rem))]">
+          <div class="max-h-[55dvh] overflow-auto overscroll-contain p-3 lg:min-h-0 lg:max-h-none">
             <div v-if="isloadingsubsubdepartments" role="status" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
               {{ t('listing.loadingFilters') }}
             </div>
@@ -849,9 +849,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@media (min-width: 64rem) {
+  .product-refine { --filter-top: 8rem; top: var(--filter-top); }
+  /* Limit the entire panel so the heading and last filter both fit. */
+  #product-filters { max-height: calc(100dvh - var(--filter-top) - 1rem); }
+}
 @media (min-width: 90rem) {
   .product-tiles { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
-  .product-refine { top: clamp(8.5rem, 9.5vw, 10.5rem); }
+  .product-refine { --filter-top: clamp(8.5rem, 9.5vw, 10.5rem); }
 }
 
 .price-range-input {
