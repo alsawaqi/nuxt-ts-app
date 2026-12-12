@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef } from 'vue'
+
 const { $axios } = useNuxtApp()
 const { t, productName, categoryName, field } = useStorefrontLocale()
 
-// Props (tweak as needed)
 const props = withDefaults(defineProps<{
   placeholder?: string
   minChars?: number
@@ -14,91 +14,115 @@ const props = withDefaults(defineProps<{
   limit: 10,
 })
 
-// Emits: when user selects a product
-const emit = defineEmits<{
-  (e: 'select', item: any): void
-}>()
+type SearchItem = Record<string, unknown>
+const emit = defineEmits<{ select: [item: SearchItem] }>()
+const box = useTemplateRef<HTMLElement>('box')
+const listId = useId()
+const q = shallowRef('')
+const state = shallowRef<'closed' | 'loading' | 'ready' | 'failed'>('closed')
+const open = computed(() => state.value !== 'closed')
+const results = shallowRef<SearchItem[]>([])
+const highlightedIndex = shallowRef(-1)
+const activeOption = computed(() => highlightedIndex.value < 0
+  ? undefined
+  : `${listId}-${highlightedIndex.value}`)
+let debounceId: number | undefined
+let request: AbortController | undefined
 
-// State
-const q = ref('')
-const open = ref(false)
-const loading = ref(false)
-const results = ref<any[]>([])
-const highlightedIndex = ref(-1)
-const box = ref<HTMLElement | null>(null)
-const inputEl = ref<HTMLInputElement | null>(null)
-let debounceId: number | null = null
-let activeReq = 0
-
-// Close on outside click
-const onDocClick = (e: MouseEvent) => {
-  if (!box.value) return
-  if (!box.value.contains(e.target as Node)) open.value = false
+function dismiss() {
+  if (debounceId !== undefined) window.clearTimeout(debounceId)
+  debounceId = undefined
+  request?.abort()
+  request = undefined
+  results.value = []
+  highlightedIndex.value = -1
+  state.value = 'closed'
 }
+
+function onDocClick(e: MouseEvent) {
+  if (box.value && !box.value.contains(e.target as Node)) dismiss()
+}
+
 onMounted(() => document.addEventListener('click', onDocClick))
-onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
+  dismiss()
+})
 
-// Keyboard nav
-function onKeydown(e: KeyboardEvent) {
-  if (!open.value && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-    open.value = true
-  }
-  if (!open.value) return
-  if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    highlightedIndex.value = (highlightedIndex.value + 1) % results.value.length
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    highlightedIndex.value =
-      (highlightedIndex.value - 1 + results.value.length) % results.value.length
-  } else if (e.key === 'Enter') {
-    if (results.value[highlightedIndex.value]) {
-      select(results.value[highlightedIndex.value])
-    }
-  } else if (e.key === 'Escape') {
-    open.value = false
-  }
-}
-
-function select(item: any) {
-  open.value = false
-  emit('select', item)
-  q.value = item.Result_Type === 'category' ? categoryName(item) : productName(item)
-}
-
-// Debounced fetch
-async function runSearch() {
-  const term = q.value.trim()
-  if (term.length < props.minChars) {
-    results.value = []
-    open.value = false
-    return
-  }
-  loading.value = true
-  const reqId = ++activeReq
+async function runSearch(term: string) {
+  debounceId = undefined
+  const controller = new AbortController()
+  request = controller
   try {
     const { data } = await $axios.get('/api/search/products', {
       params: { q: term, limit: props.limit },
+      signal: controller.signal,
     })
-    // Ignore stale responses
-    if (reqId !== activeReq) return
-    results.value = Array.isArray(data) ? data : []
-    open.value = results.value.length > 0
-    highlightedIndex.value = results.value.length ? 0 : -1
-  } catch (e) {
-    // silent fail
+    if (controller.signal.aborted) return
+    if (!Array.isArray(data)) {
+      state.value = 'failed'
+      return
+    }
+    results.value = data
+    highlightedIndex.value = data.length ? 0 : -1
+    state.value = 'ready'
+  } catch {
+    if (!controller.signal.aborted) state.value = 'failed'
   } finally {
-    if (reqId === activeReq) loading.value = false
+    if (request === controller) request = undefined
   }
 }
 
-watch(q, () => {
-  if (debounceId) window.clearTimeout(debounceId)
-  debounceId = window.setTimeout(runSearch, 180) // snappy debounce
-})
+// Invalidate the previous results immediately, even while waiting for more input.
+function search(debounce = false) {
+  dismiss()
+  const term = q.value.trim()
+  if (term.length < props.minChars) return
+  state.value = 'loading'
+  if (debounce) debounceId = window.setTimeout(() => runSearch(term), 180)
+  else void runSearch(term)
+}
 
-// Simple highlight (no v-html to avoid XSS)
-function label(item: any) {
+function onInput(event: Event) {
+  q.value = (event.target as HTMLInputElement).value
+  if ((event as InputEvent).isComposing) dismiss()
+  else search(true)
+}
+
+function select(item: SearchItem) {
+  if (!results.value.includes(item)) return
+  dismiss()
+  q.value = item.Result_Type === 'category' ? categoryName(item) : productName(item)
+  emit('select', item)
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return
+  if (e.key === 'Escape' || e.key === 'Tab') {
+    dismiss()
+    return
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    const item = results.value[highlightedIndex.value]
+    if (item) select(item)
+    else if (state.value !== 'loading' || debounceId !== undefined) search()
+    return
+  }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  const count = results.value.length
+  if (!count) return
+  e.preventDefault()
+  const index = highlightedIndex.value
+  highlightedIndex.value = e.key === 'ArrowDown'
+    ? (index + 1) % count
+    : index <= 0 ? count - 1 : index - 1
+  nextTick(() => {
+    if (activeOption.value) document.getElementById(activeOption.value)?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+function label(item: SearchItem) {
   const name = item.Result_Type === 'category' ? categoryName(item) : productName(item)
   const code = field(item, ['Search_Subtitle', 'Product_Code', 'Product_Sku'])
   const type = item.Result_Type === 'category' ? t('common.category') : t('common.products')
@@ -110,22 +134,26 @@ function label(item: any) {
   <div ref="box" class="relative">
     <div class="flex min-h-11 items-stretch rounded-full bg-white ring-1 ring-slate-200 shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-[#2F5FB6] transition">
       <input
-        ref="inputEl"
-        v-model="q"
+        :value="q"
+        @input="onInput"
+        @compositionend="onInput"
         :placeholder="placeholder"
         @keydown="onKeydown"
-        @focus="() => { if (results.length) open = true }"
+        @focus="!open && search(true)"
+        :aria-label="t('common.search')"
         type="text"
-        class="w-full px-4 sm:px-5 py-2 text-sm text-slate-700 placeholder:text-slate-400 outline-none"
+        class="min-w-0 flex-1 px-4 sm:px-5 py-2 text-base sm:text-sm text-slate-700 placeholder:text-slate-400 outline-none"
         aria-autocomplete="list"
         :aria-expanded="open"
-        aria-controls="search-listbox"
+        :aria-controls="listId"
+        :aria-activedescendant="activeOption"
         role="combobox"
       />
       <button
         class="px-4 sm:px-5 bg-[#2F5FB6] text-white hover:brightness-95 rounded-r-full"
         :aria-label="t('common.search')"
-        @click="runSearch"
+        type="button"
+        @click="search()"
       >
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/>
@@ -137,21 +165,26 @@ function label(item: any) {
     <transition name="fade-scale">
       <div
         v-show="open"
-        id="search-listbox"
-        role="listbox"
         class="absolute left-0 right-0 mt-2 rounded-xl bg-white ring-1 ring-slate-200 shadow-2xl overflow-hidden z-50"
       >
-        <!-- Loading row -->
-        <div v-if="loading" class="px-4 py-3 text-sm text-slate-500 flex items-center gap-2">
+        <div v-if="state === 'loading'" role="status" class="px-4 py-3 text-sm text-slate-500 flex items-center gap-2">
           <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v2A6 6 0 004 12z"/></svg>
           {{ t('common.loading') }}
         </div>
 
-        <!-- Results -->
-        <ul v-else class="max-h-[56vh] overflow-auto py-1">
+        <div v-else-if="state === 'failed'" role="alert" class="px-4 py-3 text-sm text-red-700">
+          {{ t('search.failed') }}
+        </div>
+        <div v-else-if="state === 'ready' && !results.length" role="status" class="px-4 py-3 text-sm text-slate-600">
+          {{ t('search.empty') }}
+        </div>
+
+        <ul v-show="results.length" :id="listId" role="listbox" :aria-label="t('common.search')"
+          class="max-h-[56vh] overflow-auto py-1">
           <li
             v-for="(item,i) in results"
             :key="`${item.Result_Type || 'product'}-${item.Listing_Key || item.id}`"
+            :id="`${listId}-${i}`"
             :aria-selected="i===highlightedIndex"
             role="option"
             @mouseenter="highlightedIndex = i"
@@ -160,9 +193,6 @@ function label(item: any) {
             class="px-4 py-2.5 cursor-pointer text-sm flex items-center gap-3 transition"
             :class="i===highlightedIndex ? 'bg-slate-100' : 'hover:bg-slate-50'"
           >
-            <!-- Optional thumbnail if you have it
-            <img :src=\"item.image\" class=\"h-8 w-8 rounded object-contain ring-1 ring-slate-200\" />
-            -->
             <span
               class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold"
               :class="item.Result_Type === 'category'
@@ -173,14 +203,13 @@ function label(item: any) {
             </span>
             <div class="min-w-0 flex-1">
               <div class="font-medium text-slate-800 truncate">{{ label(item).name }}</div>
-              <div class="text-[12px] text-slate-500 truncate" v-if="label(item).code">
+              <div class="text-[12px] text-slate-500 truncate" v-if="label(item).code || item.Seller_Name">
                 {{ label(item).code }}
                 <span v-if="item.Seller_Name" class="block font-semibold text-slate-700">{{ item.Seller_Name }} · {{ t('common.omr') }} {{ Number(item.Product_Price).toFixed(3) }}</span>
               </div>
             </div>
           </li>
 
-          <li v-if="!results.length" class="px-4 py-3 text-sm text-slate-500">{{ t('listing.noProducts') }}</li>
         </ul>
       </div>
     </transition>

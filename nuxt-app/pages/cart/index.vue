@@ -63,7 +63,7 @@ const pendingRecoveryBlocked = computed(() => pendingRecoveryState.value !== 'id
 const forceFreshCheckoutKey = ref(false)
 let pendingRecoveryPromise: Promise<PendingRecoveryOutcome> | null = null
 let pendingRecoveryRequested = false
-let externalRecoveryTimer: ReturnType<typeof window.setTimeout> | null = null
+let externalRecoveryTimer: number | null = null
 let shippingQuoteTimer: number | null = null
 
 const makeCheckoutIdempotencyKey = () => {
@@ -571,17 +571,6 @@ const fetchLocations = async () => {
   }
 }
 
-const selectCls =
-  'w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2 pr-9 text-sm shadow-sm ' +
-  'transition focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent hover:border-slate-400';
-
-const inputCls =
-  'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm transition ' +
-  'focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent hover:border-slate-400';
-
-const textareaCls = inputCls + ' resize-y';
-
-
 const totalsForQuotes = computed(() => {
   const weight = cart.cartItems.reduce((s, i) => s + ((i.weight || 0) * i.quantity), 0)
   const volume = cart.cartItems.reduce((s, i) => {
@@ -593,7 +582,7 @@ const totalsForQuotes = computed(() => {
 
 
 
-type Option = { id: number; Country_Name?: string; Region_Name?: string; District_Name?: string; City_Name?: string }
+
 
 
 
@@ -712,78 +701,42 @@ watch(quoteKey, scheduleQuoteRequest, { immediate: true })
 
 // Addresses
 const addresses = ref<any[]>([])
-const showAddressModal = ref(false)
-const countries = ref<Option[]>([])
-const titles = ref<any[]>([])
-const regions = ref<Option[]>([])
-const districts = ref<Option[]>([])
-const states = ref<Option[]>([]) // kept for parity if you later need state-level
-const cities = ref<Option[]>([])
-const form = reactive({
-  id: null as number | null,
-  Country_Id: '' as number | string,
-  Region_Id: '' as number | string,
-  District_Id: '' as number | string,
-  City_Id: '' as number | string,
-  Contact_Person_Name: '',
-  Telephone_Country_Code: '+968',
-  Telephone: '',
-  Title_Id: '' as number | string,
-  Remarks: '',
-  Email: '',
-  Type: 'shipping', // optional if your API expects it
-})
-
-// Address modal state (used in template)
-const submitting = ref(false)
-const isEdit = computed(() => form.id !== null)
-
-
-const resetBelowCountry = () => {
-  form.Region_Id = ''
-  form.District_Id = ''
-  form.City_Id = ''
-  regions.value = []
-  districts.value = []
-  cities.value = []
-}
-
-
-const resetBelowRegion = () => {
-  form.District_Id = ''
-  form.City_Id = ''
-  districts.value = []
-  cities.value = []
-}
-
-const resetBelowDistrict = () => {
-  form.City_Id = ''
-  cities.value = []
-}
-
-const newAddress = reactive({
-  Country_Id: '', State_Id: '', City_Id: '',
-  Region_Id: '', District_Id: '', Contact_Person_Name: '',
-  Telephone_Country_Code: '+968', Telephone: '', Designation: '', Remarks: '',
-})
+const addressDialog = ref<HTMLDialogElement | null>(null)
+const addressBody = ref<HTMLElement | null>(null)
+const addressListLoading = ref(true)
+const addressListError = ref(false)
+const {
+  form, countries, regions, districts, cities, titles,
+  loadingOptions, lookupFailed, loadAddressOptions, loadChildren, retryLookup,
+  addressError, submitting, saveAddress,
+} = useShippingAddress($axios)
 
 const isDefaultAddress = (address: any) => Boolean(address?.is_default || address?.Is_Default)
 
+let newlySavedAddressId: number | null = null
 const fetchAddresses = async () => {
   if (!isAuthenticated.value) return
 
   try {
+    addressListLoading.value = true
+    addressListError.value = false
     const res = await $axios.get('/api/contacts')
+    if (!Array.isArray(res.data)) throw new Error('Invalid address list')
     addresses.value = res.data
     const stored = import.meta.client ? localStorage.getItem('selected_address_id') : null
     const defaultAddress = addresses.value.find(isDefaultAddress)
     const storedAddress = stored
       ? addresses.value.find(address => Number(address.id) === Number(stored))
       : null
-    const candidate = defaultAddress?.id ?? storedAddress?.id ?? addresses.value[0]?.id
+    const createdAddress = addresses.value.find(address => Number(address.id) === newlySavedAddressId)
+    const candidate = createdAddress?.id ?? defaultAddress?.id ?? storedAddress?.id ?? addresses.value[0]?.id
     cart.selectedAddressId = candidate ? Number(candidate) : null
-  } catch (e) {
-    console.error('Failed to fetch addresses', e)
+    newlySavedAddressId = null
+  } catch {
+    addressListError.value = true
+    cart.selectedAddressId = null
+  } finally {
+    addressListLoading.value = false
   }
 }
 
@@ -842,20 +795,6 @@ const onQtyInputChange = async (e: Event, id: number, vendorOfferId: number | nu
 const incrementQty = async (id: number, vendorOfferId: number | null = null) => await runQuantityMutation(() => cart.incrementQty(id, vendorOfferId))
 const decrementQty = async (id: number, vendorOfferId: number | null = null) => await runQuantityMutation(() => cart.decrementQty(id, vendorOfferId))
 
-const loadCountries = async () => {
-  try {
-    const res = await $axios.get('/api/countries')
-    countries.value = res.data
-  } catch (e) { console.error(e) }
-}
-
-const loadTitles = async () => {
-  try {
-    const res = await $axios.get('/api/titles')
-    titles.value = Array.isArray(res.data) ? res.data : []
-  } catch (e) { console.error(e) }
-}
-
 // Localized title for an address row (fallback to legacy Designation text for old rows)
 const contactTitle = (a: any) => {
   const match = a?.Title_Id ? titles.value.find(ti => Number(ti.id) === Number(a.Title_Id)) : null
@@ -865,81 +804,26 @@ const contactTitle = (a: any) => {
  
 
 
-const loadRegionsByCountry = async (countryId: number | string) => {
-  regions.value = []
-  if (!countryId) return
-  const res = await $axios.get(`/api/regions/by-country/${countryId}`)
-  regions.value = res.data
+const openAddress = () => {
+  addressError.value = ''
+  addressDialog.value?.showModal()
+  if (addressBody.value) addressBody.value.scrollTop = 0
 }
 
-const loadDistrictsByRegion = async (regionId: number | string) => {
-  districts.value = []
-  if (!regionId) return
-  const res = await $axios.get(`/api/districts/by-region/${regionId}`)
-  districts.value = res.data
-}
-
-const loadCitiesByDistrict = async (districtId: number | string) => {
-  cities.value = []
-  if (!districtId) return
-  const res = await $axios.get(`/api/cities/by-district/${districtId}`)
-  cities.value = res.data
-}
-
-// hooked to your <select @change="...">
-const onCountryChange = async () => {
-  resetBelowCountry()
-  if (!form.Country_Id) return
-  await loadRegionsByCountry(form.Country_Id)
-}
-
-const onRegionChange = async () => {
-  resetBelowRegion()
-  if (!form.Region_Id) return
-  await loadDistrictsByRegion(form.Region_Id)
-}
-
-const onDistrictChange = async () => {
-  resetBelowDistrict()
-  if (!form.District_Id) return
-  await loadCitiesByDistrict(form.District_Id)
-}
-
-
-const submitAddress = async () => {
-  submitting.value = true
-  try {
-    await $axios.post('/api/contacts', {
-      Country_Id: form.Country_Id || null,
-      Region_Id: form.Region_Id || null,
-      District_Id: form.District_Id || null,
-      City_Id: form.City_Id || null,
-      Contact_Person_Name: form.Contact_Person_Name || null,
-      Telephone_Country_Code: form.Telephone_Country_Code || null,
-      Telephone: digitsOnly(form.Telephone) || null,
-      Title_Id: form.Title_Id ? Number(form.Title_Id) : null,
-      Remarks: form.Remarks || null,
-      Email: form.Email || null,
-      Type: form.Type || null,
-    })
-
-    showAddressModal.value = false
-    await fetchAddresses()
-  } catch (e) {
-    console.error('Failed to save address', e)
-
-  } finally {
-    submitting.value = false
-  }
+const closeModal = () => {
+  if (!submitting.value) addressDialog.value?.close()
 }
 
 const cleanTelephone = () => {
   form.Telephone = digitsOnly(form.Telephone)
 }
 
-// Modal helpers
-const closeModal = () => {
-  showAddressModal.value = false
+const submitAddress = async () => {
+  const created = await saveAddress()
+  if (!created) return
+  newlySavedAddressId = created.id
+  closeModal()
+  await fetchAddresses()
 }
 
 const onClearCart = async () => {
@@ -1094,9 +978,7 @@ if (locCandidate) cart.selectedLocationId = locCandidate
   )
 
   if (isAuthenticated.value === true) {
-    await fetchAddresses()
-    await loadCountries()
-    await loadTitles()
+    await Promise.all([fetchAddresses(), loadAddressOptions()])
   }
 })
 
@@ -1314,10 +1196,7 @@ onBeforeUnmount(() => {
 
                 </div>
                 <div v-else class="text-sm text-gray-600">
-                  {{ t('cart.noAddresses') }}
-	                  <button type="button" @click="showAddressModal = true" class="text-teal-700 hover:underline font-medium">
-                    {{ t('cart.addOne') }}
-                  </button>
+                  {{ t('cart.noPickupLocations') }}
                 </div>
               </template>
             </div>
@@ -1336,6 +1215,13 @@ onBeforeUnmount(() => {
                 {{ t('cart.loginToSelectAddress') }}
               </div>
 
+              <p v-else-if="addressListLoading" role="status" class="text-sm text-slate-600">
+                {{ t('common.loading') }}
+              </p>
+              <div v-else-if="addressListError" role="alert" class="text-sm text-red-800">
+                {{ t('addresses.listError') }}
+                <button type="button" @click="fetchAddresses" class="font-semibold underline">{{ t('common.retry') }}</button>
+              </div>
               <template v-else>
                 <div v-if="addresses.length" class="space-y-2">
                   <select v-model="cart.selectedAddressId"
@@ -1345,13 +1231,13 @@ onBeforeUnmount(() => {
                       {{ isDefaultAddress(a) ? `${t('cart.defaultAddress')} - ` : '' }}{{ [contactTitle(a), a.Contact_Person_Name].filter(Boolean).join(' ') }} — {{ formatPhone(a.Telephone_Country_Code, a.Telephone) }} — {{ field(a.country, 'Country_Name') }}, {{ field(a.city, 'City_Name') }}
                     </option>
                   </select>
-                  <button type="button" @click="showAddressModal = true" class="text-xs text-teal-700 hover:underline">
+                  <button type="button" @click="openAddress" class="min-h-11 text-sm font-semibold text-[#2F5FB6] hover:underline">
                     {{ t('cart.addNewAddress') }}
                   </button>
                 </div>
                 <div v-else class="text-sm text-gray-600">
                   {{ t('cart.noAddresses') }}
-	                  <button type="button" @click="showAddressModal = true" class="text-teal-700 hover:underline font-medium">
+                  <button type="button" @click="openAddress" class="min-h-11 font-semibold text-[#2F5FB6] hover:underline">
                     {{ t('cart.addOne') }}
                   </button>
                 </div>
@@ -1441,153 +1327,138 @@ onBeforeUnmount(() => {
     </div>
   </section>
 
-  <!-- Address Modal (unchanged content) -->
-  <Transition enter-active-class="transition-opacity duration-200" enter-from-class="opacity-0"
-    enter-to-class="opacity-100" leave-active-class="transition-opacity duration-150" leave-from-class="opacity-100"
-    leave-to-class="opacity-0">
-    <div v-if="showAddressModal" class="fixed inset-0 z-50 flex items-center justify-center p-4"
-      @keydown.esc.prevent.stop="showAddressModal = false">
-      <div class="absolute inset-0 bg-black/40" @click="showAddressModal = false"></div>
+  <dialog ref="addressDialog" aria-labelledby="address-heading" @cancel.prevent="closeModal" @click.self="closeModal"
+    class="address-dialog m-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white p-0 text-slate-900 shadow-2xl">
+    <form @submit.prevent="submitAddress" :aria-busy="submitting" class="flex flex-col">
+      <header class="flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 sm:py-3">
+        <svg aria-hidden="true" class="size-6 shrink-0 text-[#2F5FB6]" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="3" />
+        </svg>
+        <h2 id="address-heading" class="flex-1 text-lg font-semibold">{{ t('cart.addNewAddress') }}</h2>
+        <button type="button" @click="closeModal" :disabled="submitting" :aria-label="t('common.close')"
+          class="grid size-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100">
+          <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </header>
 
-      <Transition enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 translate-y-3 sm:translate-y-0 sm:scale-95"
-        enter-to-class="opacity-100 translate-y-0 sm:scale-100" leave-active-class="transition duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0 sm:scale-100"
-        leave-to-class="opacity-0 translate-y-2 sm:translate-y-0 sm:scale-95">
-        <div v-show="showAddressModal"
-          class="relative w-full max-w-lg rounded-2xl bg-white shadow-xl ring-1 ring-black/5" role="dialog"
-          aria-modal="true">
-          <!-- Header -->
-          <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
-            <h3 class="text-lg font-semibold">{{ t('cart.addNewAddress') }}</h3>
-	            <button type="button" @click="showAddressModal = false"
-              class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100"
-              :aria-label="t('common.close')">
-              ✕
-            </button>
+      <div ref="addressBody" class="min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+        <fieldset :disabled="submitting" class="grid min-w-0 grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
+          <label>
+            {{ t('addresses.country') }}
+            <select v-model="form.Country_Id" @change="loadChildren('country')" autocomplete="country-name">
+              <option value="">{{ t('addresses.selectCountry') }}</option>
+              <option v-for="c in countries" :key="c.id" :value="c.id">{{ field(c, 'Country_Name') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('addresses.region') }}
+            <select v-model="form.Region_Id" @change="loadChildren('region')" :disabled="!regions.length">
+              <option value="">{{ t('addresses.selectRegion') }}</option>
+              <option v-for="r in regions" :key="r.id" :value="r.id">{{ field(r, 'Region_Name') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('addresses.district') }}
+            <select v-model="form.District_Id" @change="loadChildren('district')" :disabled="!districts.length">
+              <option value="">{{ t('addresses.selectDistrict') }}</option>
+              <option v-for="d in districts" :key="d.id" :value="d.id">{{ field(d, 'District_Name') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('addresses.city') }}
+            <select v-model="form.City_Id" :disabled="!cities.length">
+              <option value="">{{ t('addresses.selectCity') }}</option>
+              <option v-for="c in cities" :key="c.id" :value="c.id">{{ field(c, 'City_Name') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('addresses.contactTitle') }}
+            <select v-model="form.Title_Id">
+              <option value="">{{ t('addresses.selectTitle') }}</option>
+              <option v-for="ti in titles" :key="ti.id" :value="ti.id">{{ field(ti, 'Title_Name') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('addresses.contactPerson') }}
+            <input v-model.trim="form.Contact_Person_Name" type="text" autocomplete="name" />
+          </label>
+          <div class="min-w-0">
+            <label for="shipping-phone">{{ t('addresses.telephone') }}</label>
+            <div class="grid grid-cols-[120px_1fr] gap-2" dir="ltr">
+              <select v-model="form.Telephone_Country_Code" :aria-label="t('addresses.phoneCode')" autocomplete="tel-country-code">
+                <option v-for="item in phoneCountryCodes" :key="item.code" :value="item.code">{{ item.code }}</option>
+              </select>
+              <input id="shipping-phone" v-model.trim="form.Telephone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                pattern="[0-9]*" placeholder="9XXXXXXX" @input="cleanTelephone" />
+            </div>
           </div>
+          <label>
+            {{ t('addresses.email') }}
+            <input v-model.trim="form.Email" type="email" autocomplete="email" dir="ltr" />
+          </label>
+          <label class="sm:col-span-2">
+            {{ t('addresses.remarks') }}
+            <textarea v-model.trim="form.Remarks" rows="2"></textarea>
+          </label>
+        </fieldset>
+      </div>
 
-          <!-- Body (unchanged form) -->
-          <form @submit.prevent="submitAddress" class="px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <!-- Country -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.country') }}</label>
-              <div class="relative">
-                <select v-model="form.Country_Id" @change="onCountryChange" :class="selectCls">
-                  <option value="">{{ t('addresses.selectCountry') }}</option>
-                  <option v-for="c in countries" :key="c.id" :value="c.id">{{ field(c, 'Country_Name') }}</option>
-                </select>
-                <ChevronDown />
-              </div>
-            </div>
-
-            <!-- Region -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.region') }}</label>
-              <div class="relative">
-                <select v-model="form.Region_Id" @change="onRegionChange" :class="selectCls">
-  <option value="">{{ t('addresses.selectRegion') }}</option>
-  <option v-for="r in regions" :key="r.id" :value="r.id">{{ field(r, 'Region_Name') }}</option>
-</select>
-                <ChevronDown />
-              </div>
-            </div>
-
-            <!-- District -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.district') }}</label>
-              <div class="relative">
-                <select v-model="form.District_Id" @change="onDistrictChange" :class="selectCls">
-  <option value="">{{ t('addresses.selectDistrict') }}</option>
-  <option v-for="d in districts" :key="d.id" :value="d.id">{{ field(d, 'District_Name') }}</option>
-</select>
-                <ChevronDown />
-              </div>
-            </div>
-
-            <!-- City -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.city') }}</label>
-              <div class="relative">
-                <select v-model="form.City_Id" :class="selectCls">
-  <option value="">{{ t('addresses.selectCity') }}</option>
-  <option v-for="ci in cities" :key="ci.id" :value="ci.id">{{ field(ci, 'City_Name') }}</option>
-</select>
-                <ChevronDown />
-              </div>
-            </div>
-
-            <!-- Title -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.contactTitle') }}</label>
-              <div class="relative">
-                <select v-model="form.Title_Id" :class="selectCls">
-                  <option value="">{{ t('addresses.selectTitle') }}</option>
-                  <option v-for="ti in titles" :key="ti.id" :value="ti.id">{{ field(ti, 'Title_Name') }}</option>
-                </select>
-                <ChevronDown />
-              </div>
-            </div>
-
-            <!-- Contact Person -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.contactPerson') }}</label>
-              <input v-model.trim="form.Contact_Person_Name" :class="inputCls" type="text" />
-            </div>
-
-            <!-- Telephone -->
-            <div class="md:col-span-2">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.telephone') }}</label>
-              <div class="grid grid-cols-[120px_1fr] gap-2">
-                <div class="relative">
-                  <select v-model="form.Telephone_Country_Code" :class="selectCls">
-                    <option v-for="item in phoneCountryCodes" :key="item.code" :value="item.code">
-                      {{ item.code }}
-                    </option>
-                  </select>
-                  <ChevronDown />
-                </div>
-                <input
-                  v-model.trim="form.Telephone"
-                  :class="inputCls"
-                  type="tel"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  placeholder="9XXXXXXX"
-                  @input="cleanTelephone"
-                />
-              </div>
-            </div>
-
-            <!-- Email -->
-            <div class="md:col-span-1">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.email') }}</label>
-              <input v-model.trim="form.Email" :class="inputCls" type="email" />
-            </div>
-
-            <!-- Remarks -->
-            <div class="md:col-span-2">
-              <label class="block text-sm font-medium text-slate-700 mb-1">{{ t('addresses.remarks') }}</label>
-              <textarea v-model.trim="form.Remarks" :class="textareaCls" rows="3"></textarea>
-            </div>
-
-            <!-- Footer -->
-            <div class="md:col-span-2 flex justify-end gap-3 pt-2">
-              <button type="button" @click="closeModal"
-                class="px-4 py-2 rounded-lg ring-1 ring-slate-200 hover:bg-slate-50">
-                {{ t('common.cancel') }}
-              </button>
-              <button type="submit"
-                class="px-4 py-2 rounded-lg text-white bg-gradient-to-r from-cyan-500 to-teal-600 hover:opacity-90 flex items-center gap-2 disabled:opacity-60"
-                :disabled="submitting">
-                <span v-if="submitting"
-                  class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-                {{ isEdit ? t('addresses.saveChanges') : t('common.save') }}
-              </button>
-            </div>
-          </form>
+      <footer class="shrink-0 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
+        <div v-if="lookupFailed" role="alert" class="mb-2 text-sm text-red-800">
+          {{ t('addresses.locationError') }}
+          <button type="button" @click="retryLookup" class="font-semibold underline">{{ t('common.retry') }}</button>
         </div>
-      </Transition>
-    </div>
-  </Transition>
+        <p v-else-if="addressError" role="alert" class="mb-2 text-sm text-red-800">{{ t(addressError) }}</p>
+        <div class="flex justify-end gap-3 text-sm font-semibold">
+          <button type="button" @click="closeModal" :disabled="submitting"
+            class="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-5 text-slate-700 hover:bg-slate-100 sm:flex-none">
+            {{ t('common.cancel') }}
+          </button>
+          <button type="submit" :disabled="submitting || loadingOptions || lookupFailed"
+            class="min-h-11 flex-1 rounded-lg bg-[#2F5FB6] px-6 text-white hover:bg-[#234A92] disabled:opacity-60 sm:flex-none">
+            {{ submitting ? t('addresses.saving') : loadingOptions ? t('common.loading') : t('common.save') }}
+          </button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
 </template>
+
+<style scoped>
+.address-dialog {
+  width: calc(100% - 1.5rem);
+  max-height: none;
+}
+.address-dialog::backdrop { background: rgb(15 23 42 / 48%); }
+:global(html:has(.address-dialog[open])) { overflow: hidden; }
+.address-dialog form {
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+}
+.address-dialog label {
+  display: block;
+  min-width: 0;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.address-dialog :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  background: white;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.address-dialog select:disabled { background: #f8fafc; color: #64748b; }
+.address-dialog :focus-visible { outline: 2px solid #2f5fb6; outline-offset: 1px; }
+</style>
