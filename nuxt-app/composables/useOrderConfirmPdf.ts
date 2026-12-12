@@ -338,7 +338,7 @@ export function useOrderConfirmPdf() {
       { key: 'vatPct', label: 'VAT\n%', x: MARGIN_X + 387, w: 28 },
       { key: 'vatAmt', label: 'VAT Amt', x: MARGIN_X + 415, w: 48 },
       { key: 'incl', label: 'Total incl.\nVAT', x: MARGIN_X + 463, w: 76 },
-    ]
+    ] as const
 
     const tableRight = PAGE_WIDTH - MARGIN_X
 

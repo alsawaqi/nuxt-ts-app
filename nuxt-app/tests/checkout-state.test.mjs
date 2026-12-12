@@ -219,6 +219,20 @@ test('current server cart totals replace a stale payable amount', () => {
   })
 })
 
+test('discounted checkout totals accept decimal amounts and require a valid subtotal', () => {
+  const amounts = { originalSubtotal: '4.000', productDiscount: '0.250', subtotal: '3.750' }
+  assert.deepEqual(deriveCheckoutTotals(amounts), {
+    original_subtotal: 4,
+    product_discount: 0.25,
+    subtotal: 3.75,
+    shipping: 0,
+    vat: 0,
+    grand: 3.75,
+  })
+  assert.equal(deriveCheckoutTotals({ ...amounts, subtotal: 'invalid' }), null)
+  assert.equal(deriveCheckoutTotals(), null)
+})
+
 test('derived totals include shipping exactly once and round in baisa', () => {
   const expected = deriveCheckoutTotals({
     subtotal: 0.1,

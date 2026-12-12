@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isAxiosError } from 'axios'
 import * as Toastification from 'vue-toastification'
 import { useUserStore } from '~/stores/user'
 
@@ -201,15 +202,17 @@ const onSave = async () => {
     await fetchProfile()
     await userStore.fetchUser(true)
    
-  } catch (e:any) {
-    if (e?.response?.data?.errors) {
-      Object.assign(errors, e.response.data.errors)
-      toast.error(Object.values(e.response.data.errors)?.[0]?.[0] || t('profile.updateError'))
-    } else {
-      toast.error(e?.response?.data?.message || t('profile.updateError'))
+  } catch (error) {
+    const response = isAxiosError(error) ? error.response : undefined
+    if (response?.status === 422 && response.data?.errors) {
+      for (const [field, messages] of Object.entries(response.data.errors)) {
+        if (Array.isArray(messages) && messages.every(message => typeof message === 'string')) {
+          errors[field] = messages
+        }
+      }
     }
-
-
+    const firstError = Object.values(errors).find(messages => messages[0])?.[0]
+    toast.error(firstError || t('profile.updateError'))
   } finally {
     saving.value = false
   }

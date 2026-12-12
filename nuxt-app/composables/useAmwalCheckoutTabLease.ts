@@ -10,7 +10,7 @@ const makeTabId = () => {
 }
 
 export const useAmwalCheckoutTabLease = () => {
-  let heartbeat: ReturnType<typeof window.setInterval> | null = null
+  let heartbeat: number | null = null
 
   const currentTabId = () => {
     if (!import.meta.client) return ''

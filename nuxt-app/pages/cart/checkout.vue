@@ -345,14 +345,12 @@ const pendingTotals = computed(() => {
     grand_total: Number(snapshotTotals?.grand_total ?? snapshotTotals?.grand ?? fallbackGrand),
   }
 })
-const pendingSummaryReady = computed(() => Boolean(
-  pendingAmwalOrder.value
-  && pendingTotals.value
-  && ['subtotal', 'shipping', 'vat', 'grand_total'].every((key) => {
-    const value = pendingTotals.value?.[key]
-    return value !== null && value !== undefined && Number.isFinite(Number(value))
-  }),
-))
+const pendingSummaryReady = computed(() => {
+  const totals = pendingTotals.value
+  if (!totals) return false
+
+  return [totals.subtotal, totals.shipping, totals.vat, totals.grand_total].every(Number.isFinite)
+})
 const orderSummaryReady = computed(() => pendingAmwalOrder.value
   ? pendingSummaryReady.value
   : currentCheckoutReconciled.value)
@@ -606,7 +604,7 @@ const currentCheckoutItems = () => cart.cartItems.map(item => ({
 
 const buildPendingOrderSnapshot = (responseData: any) => {
   const serverTotals = responseData?.totals || {}
-  const fallbackTotals = saved.value?.totals || {}
+  const fallbackTotals: Partial<SavedCheckoutPrefill['totals']> = saved.value?.totals || {}
   const responseItems = responseData?.items
   const items = Array.isArray(responseItems) && responseItems.length > 0
     ? responseItems

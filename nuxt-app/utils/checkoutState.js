@@ -163,6 +163,14 @@ export const checkoutStateOwnership = ({ ownerKey, storedKey, prefillKey } = {})
   }
 }
 
+/**
+ * @param {object} [options]
+ * @param {number | string} [options.originalSubtotal]
+ * @param {number | string} [options.productDiscount]
+ * @param {number | string} [options.subtotal]
+ * @param {number | string} [options.shipping]
+ * @param {number | string} [options.vatRate]
+ */
 export const deriveCheckoutTotals = ({
   originalSubtotal,
   productDiscount,
