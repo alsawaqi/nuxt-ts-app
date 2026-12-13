@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { $r2Url, $axios } = useNuxtApp()
+import { BuildingOfficeIcon, UserIcon, TruckIcon, ReceiptPercentIcon, ArrowRightIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
+const { $axios } = useNuxtApp()
 const { user, customer, isAuthenticated } = useAuth()
 const { t, field } = useStorefrontLocale()
 import { ref, onMounted } from 'vue'
@@ -24,6 +25,7 @@ type Contact = {
 }
 type Item = {
   sl: number
+  image?: string
   description: string
   qty: number | string
   unit: string
@@ -84,6 +86,8 @@ const props = defineProps<{
   items: Item[]
   totals: { taxable: number; vat: number; grand: number; originalSubtotal?: number; productDiscount?: number }
   onConfirm?: () => void
+  onBack?: () => void
+  backDisabled?: boolean
 }>()
 
 
@@ -132,16 +136,21 @@ onMounted(async () => {
 
 <template>
   <section class="text-slate-900 [overflow-wrap:anywhere]">
-    <header class="mb-5">
-      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ t('confirm.title') }}</h1>
-      <p class="mt-1 text-sm text-slate-600">{{ t('confirm.review') }}</p>
-    </header>
-
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <PurchaseHeading :step="2">
+      <h1>{{ t('confirm.title') }}</h1>
+      <template #back>
+        <button v-if="onBack" type="button" class="purchase-back" :disabled="backDisabled" @click="onBack()">
+          <ArrowRightIcon class="size-4 ltr:rotate-180" aria-hidden="true" />{{ t('checkout.backToCart') }}
+        </button>
+      </template>
+    </PurchaseHeading>
+    <div class="purchase-layout review-layout">
+      <div class="review-content">
+        <div class="review-parties">
       <!-- Supplier -->
-      <div class="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="purchase-panel">
         <div class="border-b border-slate-200 px-4 py-3">
-          <h2 class="text-base font-semibold">{{ t('confirm.supplier') }}</h2>
+          <h2 class="text-base font-semibold"><BuildingOfficeIcon aria-hidden="true" />{{ t('confirm.supplier') }}</h2>
         </div>
         <div class="px-4 py-3 text-sm">
           <div class="font-semibold text-slate-900">{{ supplier.name }}</div>
@@ -152,12 +161,12 @@ onMounted(async () => {
       </div>
 
       <!-- Buyer -->
-      <div class="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div class="purchase-panel">
         <div class="border-b border-slate-200 px-4 py-3">
-          <h2 class="text-base font-semibold">{{ t('confirm.buyer') }}</h2>
+          <h2 class="text-base font-semibold"><UserIcon aria-hidden="true" />{{ t('confirm.buyer') }}</h2>
         </div>
         <div class="px-4 py-3 text-sm">
-          <div class="font-semibold text-slate-900">{{ customer?.Customer_Full_Name }}</div>
+          <div class="font-semibold text-slate-900">{{ customer?.Customer_Full_Name || user?.User_Name || buyer.name }}</div>
           <div class="mt-1 text-slate-700 leading-relaxed">
             <div v-for="(l, i) in buyer.lines" :key="i">{{ l }}</div>
           </div>
@@ -165,9 +174,9 @@ onMounted(async () => {
       </div>
 
       <!-- Delivery -->
-    <div class="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="purchase-panel">
   <div class="border-b border-slate-200 px-4 py-3">
-    <h2 class="text-base font-semibold">{{ t('confirm.deliveryInfo') }}</h2>
+    <h2 class="text-base font-semibold"><TruckIcon aria-hidden="true" />{{ t('confirm.deliveryInfo') }}</h2>
   </div>
 
   <div class="px-4 py-3 text-sm text-slate-700">
@@ -190,10 +199,11 @@ onMounted(async () => {
 
 
     <!-- Items table -->
-    <div class="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div class="purchase-panel review-items">
+      <h2 class="purchase-panel-title"><ShoppingBagIcon aria-hidden="true" />{{ t('checkout.itemsInOrder') }}</h2>
       <div class="min-w-0">
-        <table class="block w-full table-fixed text-sm md:table" role="table" :aria-label="t('checkout.itemsInOrder')">
-          <thead class="sr-only bg-slate-50 text-slate-600 md:not-sr-only" role="rowgroup">
+        <table class="block w-full table-fixed text-sm xl:table" role="table" :aria-label="t('checkout.itemsInOrder')">
+          <thead class="sr-only bg-slate-50 text-slate-600 xl:not-sr-only" role="rowgroup">
             <tr role="row" class="[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold">
               <th scope="col" role="columnheader" class="w-16 text-start">{{ t('confirm.slNo') }}</th>
               <th scope="col" role="columnheader" class="text-start">{{ t('confirm.description') }}</th>
@@ -203,23 +213,26 @@ onMounted(async () => {
               <th scope="col" role="columnheader" class="w-40 text-end">{{ t('confirm.totalInclVat') }}</th>
             </tr>
           </thead>
-          <tbody class="block divide-y divide-slate-200 md:table-row-group" role="rowgroup">
-            <tr v-for="row in items" :key="row.sl" role="row" class="grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 p-4 md:table-row md:[&>td]:px-3 md:[&>td]:py-3">
+          <tbody class="block divide-y divide-slate-200 xl:table-row-group" role="rowgroup">
+            <tr v-for="row in items" :key="row.sl" role="row" class="grid grid-cols-[auto_1fr] items-baseline gap-x-2 gap-y-1.5 p-4 xl:table-row xl:[&>td]:px-3 xl:[&>td]:py-3">
               <td role="cell" class="text-slate-500">{{ String(row.sl).padStart(2, '0') }}</td>
               <td role="cell" class="mb-1 min-w-0 font-medium text-slate-900">
-                <div class="whitespace-pre-line leading-relaxed">{{ row.description }}</div>
+                <div class="review-product">
+                  <CartPhoto :item="row" />
+                  <div class="whitespace-pre-line leading-relaxed">{{ row.description }}</div>
+                </div>
               </td>
-              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums md:table-cell">
-                <span aria-hidden="true" class="text-start font-normal text-slate-600 md:hidden">{{ t('cart.qty') }}</span>
+              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums xl:table-cell">
+                <span aria-hidden="true" class="text-start font-normal text-slate-600 xl:hidden">{{ t('cart.qty') }}</span>
                 <span>{{ row.qty }}</span>
               </td>
-              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums md:table-cell">
-                <span aria-hidden="true" class="text-start font-normal text-slate-600 md:hidden">{{ t('confirm.unitPrice') }}</span>
+              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums xl:table-cell">
+                <span aria-hidden="true" class="text-start font-normal text-slate-600 xl:hidden">{{ t('confirm.unitPrice') }}</span>
                 <span>{{ fmt(row.unitPrice) }}</span>
               </td>
 
-              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums md:table-cell font-semibold text-[#2f5fb6]">
-                <span aria-hidden="true" class="text-start font-normal text-slate-600 md:hidden">{{ t('confirm.totalInclVat') }}</span>
+              <td role="cell" class="col-span-full flex justify-between gap-3 text-end tabular-nums xl:table-cell font-semibold text-[#2f5fb6]">
+                <span aria-hidden="true" class="text-start font-normal text-slate-600 xl:hidden">{{ t('confirm.totalInclVat') }}</span>
                 <span>{{ fmt(row.totalIncl) }}</span>
               </td>
             </tr>
@@ -227,9 +240,11 @@ onMounted(async () => {
         </table>
       </div>
 
-      <!-- Totals footer -->
-      <div class="border-t border-slate-200 bg-slate-50 px-4 py-5 text-sm">
-        <div class="ms-auto max-w-sm space-y-2 tabular-nums [&>div]:gap-3 [&>div>span:last-child]:text-end">
+        </div>
+      </div>
+      <aside class="purchase-summary review-summary">
+        <h2 class="purchase-summary-heading"><ReceiptPercentIcon aria-hidden="true" />{{ t('cart.summary') }}</h2>
+        <div class="space-y-2 text-sm tabular-nums [&>div]:gap-3 [&>div>span:last-child]:text-end">
           <div v-if="Number(totals.productDiscount || 0) > 0" class="flex justify-between">
             <span class="text-slate-600">{{ t('cart.itemsBeforeDiscount') }}:</span>
             <span class="font-medium text-slate-900">{{ fmt(totals.originalSubtotal) }} {{ t('common.omr') }}</span>
@@ -255,22 +270,17 @@ onMounted(async () => {
             <span class="text-slate-600">{{ t('confirm.vatAmount') }}:</span>
             <span class="font-medium text-slate-900">{{ fmt(totals.vat) }} {{ t('common.omr') }}</span>
           </div>
-          <div class="mt-3 flex justify-between border-t border-slate-200 pt-3 text-base">
-            <span class="font-semibold text-slate-800">{{ t('confirm.totalNet') }}:</span>
+          <div class="review-total mt-3 flex justify-between border-t border-slate-200 pt-3 text-base">
+            <span class="font-semibold text-slate-800">{{ t('checkout.inclVat') }}</span>
             <span class="font-bold text-[#2f5fb6]">{{ fmt(totals.grand) }} {{ t('common.omr') }}</span>
           </div>
         </div>
-      </div>
-    </div>
-
-    <!-- Action row -->
-    <div class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div class="text-sm text-slate-600">
-        {{ t('confirm.customerConfirmation') }}
-      </div>
-      <button type="button" @click="onConfirm?.()" class="min-h-12 rounded-lg bg-[#2f5fb6] px-6 py-3 text-sm font-semibold text-white hover:bg-[#234a92] sm:max-w-[50%] sm:shrink-0">
-        {{ t('confirm.continuePayment') }}
-      </button>
+        <p class="mt-4 text-sm leading-relaxed text-slate-600">{{ t('confirm.review') }}</p>
+        <button type="button" @click="onConfirm?.()" class="purchase-primary mt-4 w-full">
+          {{ t('confirm.continuePayment') }}<ArrowRightIcon class="size-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+        </button>
+        <p class="mt-4 text-center text-xs text-slate-500">{{ t('confirm.customerConfirmation') }}</p>
+      </aside>
     </div>
   </section>
 </template>

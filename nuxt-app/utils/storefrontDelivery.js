@@ -17,3 +17,28 @@ export function localImageSource(source, uploadsBase) {
 export function hasSessionCookie(cookie = '') {
   return cookie.split(';').some(part => /^\s*(token|refresh_token)=[^;\s]+/.test(part))
 }
+
+// Product details, cart rows and saved orders use different image shapes.
+export function cartImagePath(item) {
+  const photos = Array.isArray(item?.images) ? item.images : []
+  const values = [item?.image_path, item?.image, item?.Image_Path, ...photos]
+  for (const value of values) {
+    const path = typeof value === 'string' ? value : value?.Image_Path ?? value?.image_path
+    if (typeof path === 'string' && path.trim()) return path.trim()
+  }
+  return ''
+}
+
+export function cartPhotoSource(item, uploadsBase) {
+  const path = cartImagePath(item)
+  if (!path || !uploadsBase || path.startsWith('//') || /%2f/i.test(path) || /[?#\\]/.test(path)) return ''
+  try {
+    const base = new URL(uploadsBase)
+    const relative = path.replace(/^\/(?:storage\/|catalog\/)?/, '')
+    const url = new URL(relative, base.href.replace(/\/+$/, '') + '/')
+    const source = localImageSource(url.href, base.href)
+    return source.startsWith('/catalog/') ? source : ''
+  } catch {
+    return ''
+  }
+}

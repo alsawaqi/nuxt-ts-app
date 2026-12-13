@@ -1,7 +1,8 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'layouts' })
 
-// Imports
+import { ShoppingBagIcon, TruckIcon, BuildingStorefrontIcon, MapPinIcon, TrashIcon, ArrowRightIcon, ReceiptPercentIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import '~/assets/css/purchase.css'
 import { useCartStore } from '~/stores/cart'
 import { useShippingQuotes } from '@/composables/useShippingQuotes'
 import { buttonLabel, quantityButtonLabel } from '~/utils/accessibility.js'
@@ -996,39 +997,27 @@ onBeforeUnmount(() => {
 
 
 <template>
-  <main class="store-frame store-page text-slate-900">
-    <div class="basket-layout lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:items-start lg:gap-6">
-
-      <div class="min-w-0">
-        <header class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:mb-5">
-          <div>
-            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ t('cart.yourCart') }}</h1>
-            <p class="mt-1 text-sm text-slate-600">{{ t('cart.itemsCount', { count: cart.cartItems.length }) }}</p>
-          </div>
-          <NuxtLink :to="localePath('/')" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2f5fb6] hover:underline">
-            <span class="rtl:rotate-180" aria-hidden="true">←</span>{{ t('cart.continueShopping') }}
-          </NuxtLink>
-        </header>
-
-        <!-- Items Card -->
-        <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
-          <!-- Top bar -->
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 sm:px-5 sm:py-3">
-            <h2 class="text-base font-semibold">{{ t('cart.itemsInCart') }}</h2>
-            <button
-              type="button"
-              @click="onClearCart"
-              :disabled="cartActionBlocked || pendingRecoveryBlocked"
-              :aria-label="buttonLabel(t('cart.clearLabel'), t(cart.cartItems.length === 1 ? 'common.item' : 'common.items', { count: cart.cartItems.length }))"
-              class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
-              <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              {{ t('cart.clear') }}
-            </button>
-          </div>
-
-
+  <main class="store-frame store-page purchase text-slate-900">
+    <PurchaseHeading :step="1">
+      <h1>{{ t('cart.yourCart') }}</h1>
+      <template #back>
+        <NuxtLink :to="localePath('/')" class="purchase-back">
+          <ArrowRightIcon class="size-4 ltr:rotate-180" aria-hidden="true" />{{ t('cart.continueShopping') }}
+        </NuxtLink>
+      </template>
+    </PurchaseHeading>
+    <div class="basket-layout purchase-layout" :class="{ 'basket-empty': !cart.cartItems.length }">
+      <div class="basket-products purchase-panel">
+        <div v-if="cart.cartItems.length" class="purchase-panel-title">
+          <ShoppingBagIcon aria-hidden="true" />
+          <h2>{{ t('cart.itemsInCart') }}</h2>
+          <span class="purchase-count">{{ cart.totalItems }}</span>
+          <button type="button" @click="onClearCart" :disabled="cartActionBlocked || pendingRecoveryBlocked"
+            :aria-label="buttonLabel(t('cart.clearLabel'), t(cart.cartItems.length === 1 ? 'common.item' : 'common.items', { count: cart.cartItems.length }))"
+            class="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
+            <TrashIcon class="size-4" aria-hidden="true" />{{ t('cart.clear') }}
+          </button>
+        </div>
 
           <!-- Line items -->
           <div
@@ -1060,12 +1049,11 @@ onBeforeUnmount(() => {
               {{ t('cart.paymentRecoveryRetry') }}
             </button>
           </div>
-          <div v-else-if="!cart.cartItems.length" role="status" class="px-5 py-10 text-center text-gray-600">
-            <svg class="mx-auto mb-3 size-10 text-[#2f5fb6]" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
-              <path d="M3 4h2l2.5 12h11L21 7H6M10 20h.01M17 20h.01" />
-            </svg>
-            {{ t('cart.empty') }}
-          </div>
+        <div v-else-if="!cart.cartItems.length" class="basket-empty-message" role="status">
+          <ShoppingBagIcon class="size-16 text-blue-700" aria-hidden="true" />
+          <h2>{{ t('cart.empty') }}</h2>
+          <NuxtLink :to="localePath('/')" class="purchase-primary">{{ t('cart.continueShopping') }}</NuxtLink>
+        </div>
           <template v-else>
           <div
             v-if="quantityMutationError"
@@ -1079,15 +1067,15 @@ onBeforeUnmount(() => {
           </p>
           <div v-for="item in cart.cartItems" :key="`${item.id}:${item.vendorOfferId ?? 'own'}`"
             class="border-b border-slate-200 px-3 py-4 last:border-b-0 sm:px-5 sm:py-5">
-            <div class="grid grid-cols-[64px_1fr_auto] sm:grid-cols-[84px_1fr_auto] items-start gap-x-3 gap-y-2 sm:gap-x-5">
+            <div class="basket-row grid grid-cols-[64px_1fr_auto] sm:grid-cols-[84px_1fr_auto] items-start gap-x-3 gap-y-2 sm:gap-x-5">
               <!-- image -->
-              <NuxtLink :to="{ path: localePath(`/product/${item.slug}`), query: item.vendorOfferId ? { vendor_offer_id: item.vendorOfferId } : {} }" class="block rounded-lg border border-slate-200 bg-slate-50 p-1 focus-visible:ring-2 focus-visible:ring-[#2f5fb6]" :aria-label="t('listing.viewProduct', { name: productName(item) })">
-                <img :src="`${$r2Url}/${item.image}`" :alt="productName(item)" class="aspect-square w-full rounded object-contain" />
+              <NuxtLink :to="{ path: localePath(`/product/${item.slug}`), query: item.vendorOfferId ? { vendor_offer_id: item.vendorOfferId } : {} }" class="basket-product-link" :aria-label="t('listing.viewProduct', { name: productName(item) })">
+                <CartPhoto :item="item" />
               </NuxtLink>
 
               <!-- info -->
               <div class="col-span-2 min-w-0 sm:col-span-1">
-                <h3 class="text-base font-semibold leading-snug text-slate-900">{{ productName(item) }}</h3>
+                <h3 class="basket-name">{{ productName(item) }}</h3>
                 <p class="mt-1 text-xs text-slate-600"><bdi>#{{ item.id }}</bdi> · <bdi>{{ item.sellerName || 'ISC' }}</bdi></p>
                 <p v-if="item.isUnavailable" class="text-red-700 text-xs">{{ locale === 'ar' ? 'عرض هذا البائع غير متاح، يرجى إزالته.' : 'This seller offer is unavailable. Please remove it.' }}</p>
                 <button
@@ -1095,16 +1083,16 @@ onBeforeUnmount(() => {
                   @click.prevent="onRemoveItem(item.id, item.vendorOfferId)"
                   :disabled="cartActionBlocked"
                   :aria-label="t('cart.removeItem', { name: productName(item) })"
-                  class="min-h-10 text-sm font-medium text-[#2f5fb6] hover:underline disabled:opacity-60">
-                  {{ t('cart.remove') }}
+                  class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-red-700 disabled:opacity-60">
+                  <TrashIcon aria-hidden="true" class="size-4" />{{ t('cart.remove') }}
                 </button>
               </div>
 
               <!-- qty + price -->
-              <div class="col-span-full flex flex-wrap items-center justify-between gap-2 sm:col-span-1 sm:block sm:max-w-56 sm:text-end">
+              <div class="basket-pricing col-span-full sm:col-span-1">
                 <label class="sr-only" :for="`cart-qty-${item.id}-${item.vendorOfferId ?? 'own'}`">{{ t('cart.qty') }}</label>
                 <div
-                  class="inline-flex items-center rounded-lg border border-slate-300 bg-white"
+                  class="basket-quantity inline-flex items-center rounded-lg border border-slate-300 bg-white"
                   role="group"
                   :aria-busy="cart.isQuantitySyncing(item.id, item.vendorOfferId)"
                   :aria-label="t('cart.quantityFor', { name: productName(item) })"
@@ -1127,8 +1115,9 @@ onBeforeUnmount(() => {
 	                    :aria-label="quantityButtonLabel('increase', productName(item), Number(item.quantity || 1) + 1, locale)">+</button>
                 </div>
                 <p :id="`cart-qty-${item.id}-${item.vendorOfferId ?? 'own'}-hint`" class="sr-only">{{ t('cart.quantityHint') }}</p>
-                <div class="min-w-0 text-end tabular-nums sm:mt-2">
-                  <p class="text-sm font-semibold text-slate-900">
+                <div class="min-w-0 text-end tabular-nums">
+                  <p class="basket-line-total">{{ t('common.omr') }} {{ (cart.effectiveUnitPrice(item) * item.quantity).toFixed(3) }}</p>
+                  <p class="text-xs text-slate-600">
                     {{ t('common.omr') }} {{ cart.effectiveUnitPrice(item).toFixed(3) }}
                     <span class="text-xs text-slate-600 font-normal">/ {{ t('product.each') }}</span>
                   </p>
@@ -1154,26 +1143,26 @@ onBeforeUnmount(() => {
             </div>
           </div>
           </template>
-        </div>
       </div>
 
-      <aside class="contents lg:block lg:min-w-0 lg:rounded-xl lg:shadow-sm">
-        <div class="basket-delivery mt-5 space-y-5 rounded-t-xl border border-b-0 border-slate-200 bg-white p-4 sm:p-5 lg:mt-0">
+      <div v-if="cart.cartItems.length" class="basket-delivery purchase-panel">
           <!-- Delivery -->
           <details open>
             <summary class="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg">
-              <h3 class="text-base font-semibold text-slate-900">{{ t('cart.delivery') }}</h3>
+              <h2><TruckIcon aria-hidden="true" />{{ t('cart.delivery') }}</h2>
             </summary>
-            <div class="mt-2 space-y-2">
+            <div class="delivery-choice">
               <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium"
                 :class="cart.deliveryMethod === 'ship' ? 'border-[#2f5fb6] bg-blue-50 text-[#234a92]' : 'border-gray-200'">
                 <input type="radio" value="ship" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
-                {{ t('cart.shipToAddress') }}
+                <TruckIcon class="size-6 shrink-0" aria-hidden="true" />
+                <span>{{ t('cart.shipToAddress') }}</span>
               </label>
               <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium"
                 :class="cart.deliveryMethod === 'pickup' ? 'border-[#2f5fb6] bg-blue-50 text-[#234a92]' : 'border-gray-200'">
                 <input type="radio" value="pickup" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
-                {{ t('cart.localPickup') }}
+                <BuildingStorefrontIcon class="size-6 shrink-0" aria-hidden="true" />
+                <span>{{ t('cart.localPickup') }}</span>
               </label>
             </div>
           </details>
@@ -1211,7 +1200,7 @@ onBeforeUnmount(() => {
           <!-- Address -->
           <details v-if="cart.deliveryMethod === 'ship'" open>
             <summary class="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg">
-              <h3 class="text-base font-semibold text-slate-900">{{ t('cart.shippingAddress') }}</h3>
+              <h3 class="text-base font-semibold text-slate-900"><MapPinIcon aria-hidden="true" />{{ t('cart.shippingAddress') }}</h3>
             </summary>
             <div class="mt-2">
               <div v-if="!isAuthenticated" class="text-sm text-gray-600">
@@ -1235,7 +1224,7 @@ onBeforeUnmount(() => {
                     </option>
                   </select>
                   <button type="button" @click="openAddress" class="min-h-11 text-sm font-semibold text-[#2F5FB6] hover:underline">
-                    {{ t('cart.addNewAddress') }}
+                    <PlusIcon class="inline size-4" aria-hidden="true" /> {{ t('cart.addNewAddress') }}
                   </button>
                 </div>
                 <div v-else class="text-sm text-gray-600">
@@ -1279,9 +1268,10 @@ onBeforeUnmount(() => {
           </details>
 
         </div>
-        <div class="basket-summary rounded-none border-x border-slate-200 bg-white px-4 pb-4 sm:px-5 sm:pb-5">
-          <div class="border-t border-slate-200 pt-4">
-            <h3 class="mb-3 text-base font-semibold">{{ t('cart.summary') }}</h3>
+      <aside v-if="cart.cartItems.length" class="purchase-summary basket-sidebar">
+        <h2 class="purchase-summary-heading"><ReceiptPercentIcon aria-hidden="true" />{{ t('cart.summary') }}</h2>
+        <div class="basket-summary">
+          <div>
             <div class="space-y-2 text-sm tabular-nums text-slate-700 [&>div]:gap-3 [&>div>span:last-child]:text-end">
               <div v-if="productDiscount > 0" class="flex justify-between text-gray-500">
                 <span>{{ t('cart.itemsBeforeDiscount') }}</span><span>{{ t('common.omr') }} {{ originalSubtotal.toFixed(3) }}</span>
@@ -1304,10 +1294,11 @@ onBeforeUnmount(() => {
             <span class="block text-base font-bold text-[#2f5fb6] lg:text-end lg:text-lg">{{ t('common.omr') }} {{ grandTotal.toFixed(3) }}</span>
           </div>
           <button type="button" @click="goCheckout"
-            class="min-h-12 flex-auto rounded-lg bg-[#2f5fb6] px-4 py-3 text-sm font-semibold text-white hover:bg-[#234a92] disabled:bg-slate-200 disabled:text-slate-600 lg:mt-4 lg:w-full"
+            class="purchase-primary min-h-12 flex-auto rounded-lg bg-[#2f5fb6] px-4 py-3 text-sm font-semibold text-white hover:bg-[#234a92] disabled:bg-slate-200 disabled:text-slate-600 lg:mt-4 lg:w-full"
             :disabled="pendingRecoveryBlocked || cartActionBlocked || quotesLoading || cart.cartItems.length === 0 || (cart.deliveryMethod === 'ship' && !selectedOption)">
             <span class="lg:hidden">{{ cart.quantitySyncPending ? t('cart.updatingCart') : t('cart.checkout') }}</span>
             <span class="hidden lg:inline">{{ cart.quantitySyncPending ? t('cart.updatingCart') : t('cart.proceedToCheckout') }}</span>
+            <ArrowRightIcon aria-hidden="true" class="size-5 shrink-0 rtl:rotate-180" />
           </button>
         </div>
       </aside>
@@ -1415,22 +1406,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@media (min-width: 100rem) {
-  .basket-layout { grid-template-columns: minmax(0, 1fr) 49%; gap: var(--page-gap); }
-  .basket-layout > aside {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    column-gap: var(--page-gap);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-    box-shadow: none;
-  }
-  .basket-delivery { grid-row: 1 / span 2; border-radius: 0.75rem; border-bottom-width: 1px; }
-  .basket-summary { border-radius: 0.75rem 0.75rem 0 0; border-top-width: 1px; }
-  .basket-summary > div { border: none; }
-  .basket-actions { grid-column: 2; }
-}
-
 summary::-webkit-details-marker { display: none; }
 summary::after {
   content: '';

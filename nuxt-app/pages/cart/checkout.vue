@@ -24,7 +24,10 @@ import {
 // import { useToast } from 'vue-toastification'
 
 const { user, isAuthenticated } = useAuth()
-const { $axios, $r2Url } = useNuxtApp()
+import { ShoppingBagIcon, ArrowRightIcon, ReceiptPercentIcon, GiftIcon, CreditCardIcon, BanknotesIcon, BuildingLibraryIcon, TruckIcon } from '@heroicons/vue/24/outline'
+import '~/assets/css/purchase.css'
+
+const { $axios } = useNuxtApp()
 const { formatPhone } = usePhoneCountryCodes()
 const { t, field, productName, locale, localePath } = useStorefrontLocale()
 const { open: openAmwalSmartBox } = useAmwalSmartBox()
@@ -141,7 +144,7 @@ const loyaltyStore = useLoyaltyStore()
 
 const isSubmitting = ref(false)
 const isSuccess = ref(false)
-const itemsOpen = ref(false)
+const itemsOpen = ref(true)
 const codsupported = ref<Cod | null>(null)
 const loyaltySummary = ref<LoyaltySummary | null>(null)
 const loyaltyLoading = ref(false)
@@ -403,8 +406,10 @@ const checkoutDisplayItems = computed(() => {
 })
 const displayItemKey = (item: any) => `${item?.product_id ?? item?.id}:${item?.vendor_offer_id ?? item?.vendorOfferId ?? 'own'}`
 const displayItemName = (item: any) => item?.product_name || productName(item)
-const displayItemImage = (item: any) => item?.image_path || item?.image || ''
 const displayItemQuantity = (item: any) => Number(item?.quantity ?? item?.qty ?? 0)
+const checkoutQuantity = computed(() => checkoutDisplayItems.value.reduce(
+  (total: number, item: any) => total + displayItemQuantity(item), 0,
+))
 const pendingFulfillmentText = computed(() => {
   const fulfillment = pendingSnapshot.value?.fulfillment
   if (!fulfillment) return ''
@@ -1875,8 +1880,8 @@ onBeforeUnmount(() => {
 
 <template>
 
-  <main class="store-frame store-page text-slate-900" v-if="isSuccess">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-5">
+  <main class="store-frame store-page purchase" v-if="isSuccess">
+    <div class="purchase-panel purchase-receipt mb-6 flex flex-wrap items-center justify-between gap-5">
       <div>
         <svg class="mb-3 size-12 rounded-full bg-emerald-50 p-2 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round" />
@@ -1916,7 +1921,7 @@ onBeforeUnmount(() => {
 
 
   <!-- STEP 1: Confirmation -->
-  <main v-else-if="step === 'confirm'" class="store-frame store-page text-slate-900">
+  <main v-else-if="step === 'confirm'" class="store-frame store-page purchase text-slate-900">
     <div v-if="!currentCheckoutReconciled" class="rounded-lg border border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-700" role="status">
       {{ t('checkout.verifyingTotals') }}
     </div>
@@ -1939,7 +1944,7 @@ onBeforeUnmount(() => {
       selectedAddress?.street || '',
       `${field(selectedAddress?.city, 'City_Name') || ''}, ${field(selectedAddress?.district, 'District_Name') || ''}`,
       `${field(selectedAddress?.region, 'Region_Name') || ''}, ${field(selectedAddress?.country, 'Country_Name') || ''}`
-    ].filter(Boolean) : ['—']
+    ].filter(Boolean) : []
   }" :supplierContact="{ label: 'SUPPLIER CONTACT', name: 'Muhammed Shanid', phone: '+968 93219447', tel: '+968 24460320', email: 'motorsales@isc-depot.com' }"
       :buyerContact="selectedAddress ? { label: 'BUYER CONTACT', name: selectedAddress?.Contact_Person_Name, phone: formatPhone(selectedAddress?.Telephone_Country_Code, selectedAddress?.Telephone), email: user?.Email } : undefined"
       paymentTerms="60 Days" currency="OMR" supplierTin="OM1100033153" buyerVatin="—" supplierDoRef="—" buyerPoRef="—"
@@ -1952,6 +1957,7 @@ onBeforeUnmount(() => {
         bankAddress: 'Corporate Branch, PO Box 751, PC:112, Ruwi, Muscat, Sultanate of Oman'
       }" :items="cart.cartItems.map((i: any, idx: number) => ({
         sl: idx + 1,
+        image: i.image,
         description: invoiceProductDescription(i),
         qty: i.quantity,
         unit: 'EA',
@@ -1966,7 +1972,7 @@ onBeforeUnmount(() => {
         taxable: savedSubtotal,
         vat: savedVat,
         grand: savedGrand
-      }" :onConfirm="continueToPayment" />
+      }" :onConfirm="continueToPayment" :onBack="pendingAmwalOrder ? undefined : returnToCart" :backDisabled="amwalOperationInFlight" />
 
 
 
@@ -1974,29 +1980,32 @@ onBeforeUnmount(() => {
 
 
 
-  <main class="store-frame store-page text-slate-900" v-else-if="step === 'payment'">
-    <header class="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h1 ref="paymentHeading" tabindex="-1" class="scroll-mt-40 text-2xl font-bold tracking-tight outline-none sm:text-3xl">{{ t('nav.checkout') }}</h1>
-      <button type="button" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2f5fb6] hover:underline disabled:text-slate-400" :disabled="amwalOperationInFlight" @click="returnToCart">
-        <span class="rtl:rotate-180" aria-hidden="true">←</span>{{ t('checkout.backToCart') }}
-      </button>
-    </header>
+  <main class="store-frame store-page purchase text-slate-900" v-else-if="step === 'payment'">
+    <PurchaseHeading :step="3">
+      <h1 ref="paymentHeading" tabindex="-1" class="scroll-mt-40 outline-none">{{ t('nav.checkout') }}</h1>
+      <template #back>
+        <button type="button" class="purchase-back" :disabled="amwalOperationInFlight" @click="returnToCart">
+          <ArrowRightIcon class="size-4 ltr:rotate-180" aria-hidden="true" />{{ t('checkout.backToCart') }}
+        </button>
+      </template>
+    </PurchaseHeading>
 
-    <div class="payment-layout grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:gap-6">
+    <div class="payment-layout purchase-layout">
       <!-- Left Column -->
-      <div class="payment-options min-w-0 space-y-4 lg:space-y-5">
+      <div class="payment-options">
 
 
 
         <!-- Products Review (Accordion) -->
-        <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div class="purchase-panel payment-items">
           <!-- Header / Toggle -->
           <button type="button" class="flex min-h-14 w-full items-center justify-between gap-2 rounded-xl px-4 py-3 text-start hover:bg-slate-50 sm:px-5 sm:py-4"
             @click="itemsOpen = !itemsOpen" :aria-expanded="itemsOpen" aria-controls="order-items">
-            <div class="flex items-center gap-2">
+            <span class="flex items-center gap-2">
+              <ShoppingBagIcon class="size-6 shrink-0 text-blue-700" aria-hidden="true" />
               <span class="text-base font-semibold sm:text-lg">{{ t('checkout.itemsInOrder') }}</span>
-              <span class="text-sm tabular-nums text-slate-600">({{ checkoutDisplayItems.length }})</span>
-            </div>
+              <span class="purchase-count">{{ checkoutQuantity }}</span>
+            </span>
 
             <!-- Chevron -->
             <svg class="h-5 w-5 text-gray-600 transition-transform duration-200" :class="itemsOpen ? 'rotate-180' : ''"
@@ -2014,7 +2023,7 @@ onBeforeUnmount(() => {
               <div v-for="item in checkoutDisplayItems" :key="displayItemKey(item)"
                 class="flex flex-col justify-between gap-2 border-t border-slate-200 py-4 sm:flex-row sm:items-center sm:gap-4">
                 <div class="flex min-w-0 gap-3 sm:gap-4">
-	                  <img :src="`${$r2Url}/${displayItemImage(item)}`" :alt="displayItemName(item)" class="size-16 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-contain p-1" />
+	                  <CartPhoto :item="item" />
                   <div class="min-w-0 text-sm">
                     <p class="font-semibold text-gray-800">{{ displayItemName(item) }}</p>
                     <p v-if="item.seller_name || item.sellerName" class="text-xs text-gray-500">{{ item.seller_name || item.sellerName }}</p>
@@ -2045,67 +2054,8 @@ onBeforeUnmount(() => {
         </div>
 
 
-        <div v-if="!pendingAmwalOrder" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 class="text-base font-semibold sm:text-lg">{{ t('checkout.useLoyalty') }}</h2>
-              <p class="text-xs text-gray-500 mt-1">{{ loyaltyRuleLabel }}</p>
-            </div>
-            <div class="text-start text-sm sm:text-end">
-              <div class="font-bold tabular-nums text-[#2f5fb6]">{{ availableLoyaltyPoints.toLocaleString() }}</div>
-              <div class="text-xs text-gray-500">{{ t('checkout.availablePoints') }}</div>
-            </div>
-          </div>
-
-          <div v-if="loyaltyLoading" role="status" class="mt-4 text-sm text-gray-500">{{ t('checkout.loadingLoyalty') }}</div>
-          <div v-else-if="!availableLoyaltyPoints || !loyaltyValuePerPoint" role="status" class="mt-4 text-sm text-gray-500">
-            {{ t('checkout.noLoyalty') }}
-          </div>
-          <div v-else class="mt-4 space-y-3">
-            <label for="use-loyalty-points" class="flex min-h-11 items-center gap-3 text-sm text-slate-700">
-              <input id="use-loyalty-points" type="checkbox" class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50" v-model="useLoyaltyPoints" />
-              {{ t('checkout.redeemPoints') }}
-            </label>
-
-            <div v-if="useLoyaltyPoints" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-              <label for="loyalty-points-to-redeem" class="sr-only">{{ t('checkout.loyaltyPointsLabel') }}</label>
-              <input
-                id="loyalty-points-to-redeem"
-                v-model.number="loyaltyPointsToRedeem"
-                type="number"
-                min="0"
-                :max="maxUsableLoyaltyPoints"
-                step="1"
-                :aria-label="t('checkout.loyaltyPointsLabel')"
-                aria-describedby="loyalty-points-help"
-                class="min-h-11 min-w-0 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-[#2f5fb6]/50"
-              />
-              <button type="button" @click="applyMaxLoyalty"
-                class="min-h-11 rounded-lg border border-[#2f5fb6] px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
-                {{ t('checkout.useMax') }}
-              </button>
-            </div>
-            <p v-if="useLoyaltyPoints" id="loyalty-points-help" class="text-xs text-gray-500">
-              {{ t('checkout.maxPoints', { count: maxUsableLoyaltyPoints.toLocaleString() }) }}
-            </p>
-
-            <div v-if="useLoyaltyPoints" class="space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 [&>div]:gap-3">
-              <div class="flex justify-between">
-                <span>{{ t('checkout.pointsToRedeem') }}</span>
-                <span>{{ effectiveLoyaltyPoints.toLocaleString() }}</span>
-              </div>
-              <div class="flex justify-between mt-1">
-                <span>{{ t('checkout.loyaltyDiscount') }}</span>
-                <span class="font-semibold text-red-600">- {{ t('common.omr') }} {{ loyaltyDiscount.toFixed(3) }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-
-        <div class="payment-method min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 class="text-base font-semibold sm:text-lg mb-4">{{ t('checkout.choosePaymentMethod') }}</h2>
+        <div class="payment-method purchase-panel">
+          <h2 class="mb-4"><CreditCardIcon aria-hidden="true" />{{ t('checkout.choosePaymentMethod') }}</h2>
 
           <div v-if="amwalMessage && !pendingAmwalOrder" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {{ amwalMessage }}
@@ -2145,6 +2095,7 @@ onBeforeUnmount(() => {
                     :aria-expanded="paymentMethod === 'card'"
                     aria-controls="payment-card-panel"
                   />
+                  <CreditCardIcon class="payment-icon" aria-hidden="true" />
                   <span id="payment-card-label" class="font-medium text-gray-800">{{ t('checkout.payCard') }}</span>
                 </div>
                 <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2199,6 +2150,7 @@ onBeforeUnmount(() => {
                     :aria-expanded="paymentMethod === 'cod'"
                     aria-controls="payment-cod-panel"
                   />
+                  <BanknotesIcon class="payment-icon" aria-hidden="true" />
                   <span id="payment-cod-label" class="font-medium text-gray-800">{{ t('checkout.cashOnDelivery') }}</span>
                 </div>
                 <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2230,6 +2182,7 @@ onBeforeUnmount(() => {
                     :aria-expanded="paymentMethod === 'transfer'"
                     aria-controls="payment-transfer-panel"
                   />
+                  <BuildingLibraryIcon class="payment-icon" aria-hidden="true" />
                   <span id="payment-transfer-label" class="font-medium text-gray-800">{{ t('checkout.bankTransfer') }}</span>
                 </div>
                 <svg aria-hidden="true" class="size-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2272,13 +2225,69 @@ onBeforeUnmount(() => {
 
 
 
+        <div v-if="!pendingAmwalOrder" class="purchase-panel loyalty-panel">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold sm:text-lg"><GiftIcon aria-hidden="true" />{{ t('checkout.useLoyalty') }}</h2>
+              <p v-if="loyaltyValuePerPoint" class="text-xs text-slate-600 mt-1">{{ loyaltyRuleLabel }}</p>
+            </div>
+            <div class="text-start text-sm sm:text-end">
+              <div class="font-bold tabular-nums text-[#2f5fb6]">{{ availableLoyaltyPoints.toLocaleString() }}</div>
+              <div class="text-xs text-gray-500">{{ t('checkout.availablePoints') }}</div>
+            </div>
+          </div>
+
+          <div v-if="loyaltyLoading" role="status" class="mt-4 text-sm text-gray-500">{{ t('checkout.loadingLoyalty') }}</div>
+          <div v-else-if="!availableLoyaltyPoints || !loyaltyValuePerPoint" role="status" class="mt-4 text-sm text-gray-500">
+            {{ t('checkout.noLoyalty') }}
+          </div>
+          <div v-else class="mt-4 space-y-3">
+            <label for="use-loyalty-points" class="flex min-h-11 items-center gap-3 text-sm text-slate-700">
+              <input id="use-loyalty-points" type="checkbox" class="size-4 shrink-0 accent-[#2f5fb6] focus-visible:ring-2 focus-visible:ring-[#2f5fb6]/50" v-model="useLoyaltyPoints" />
+              {{ t('checkout.redeemPoints') }}
+            </label>
+
+            <div v-if="useLoyaltyPoints" class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <label for="loyalty-points-to-redeem" class="sr-only">{{ t('checkout.loyaltyPointsLabel') }}</label>
+              <input
+                id="loyalty-points-to-redeem"
+                v-model.number="loyaltyPointsToRedeem"
+                type="number"
+                min="0"
+                :max="maxUsableLoyaltyPoints"
+                step="1"
+                :aria-label="t('checkout.loyaltyPointsLabel')"
+                aria-describedby="loyalty-points-help"
+                class="min-h-11 min-w-0 rounded-lg border border-slate-300 px-3 py-2 focus:ring-2 focus:ring-[#2f5fb6]/50"
+              />
+              <button type="button" @click="applyMaxLoyalty"
+                class="min-h-11 rounded-lg border border-[#2f5fb6] px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
+                {{ t('checkout.useMax') }}
+              </button>
+            </div>
+            <p v-if="useLoyaltyPoints" id="loyalty-points-help" class="text-xs text-gray-500">
+              {{ t('checkout.maxPoints', { count: maxUsableLoyaltyPoints.toLocaleString() }) }}
+            </p>
+
+            <div v-if="useLoyaltyPoints" class="space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 [&>div]:gap-3">
+              <div class="flex justify-between">
+                <span>{{ t('checkout.pointsToRedeem') }}</span>
+                <span>{{ effectiveLoyaltyPoints.toLocaleString() }}</span>
+              </div>
+              <div class="flex justify-between mt-1">
+                <span>{{ t('checkout.loyaltyDiscount') }}</span>
+                <span class="font-semibold text-red-600">- {{ t('common.omr') }} {{ loyaltyDiscount.toFixed(3) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
 
-      <!-- Right Column: Order Summary -->
-      <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-
-        <h2 class="mb-2 text-base font-semibold sm:text-lg">{{ t(pickupSummary ? 'cart.delivery' : 'checkout.shippingTo') }}</h2>
+      <div class="purchase-summary payment-summary">
+        <h2 class="purchase-summary-heading"><ReceiptPercentIcon aria-hidden="true" />{{ t('checkout.orderSummary') }}</h2>
+        <div class="payment-destination">
+          <h3><TruckIcon aria-hidden="true" />{{ t(pickupSummary ? 'cart.delivery' : 'checkout.shippingTo') }}</h3>
         <template v-if="pendingAmwalOrder">
           <p v-if="pendingFulfillmentText" class="whitespace-pre-line text-sm text-gray-600">{{ pendingFulfillmentText }}</p>
           <p v-else class="text-sm text-gray-500">
@@ -2297,8 +2306,7 @@ onBeforeUnmount(() => {
             {{ t('checkout.noAddressSelected') }}
           </p>
         </template>
-        <!-- Order Summary -->
-        <h2 class="mb-3 mt-5 border-t border-slate-200 pt-5 text-base font-semibold sm:text-lg">{{ t('checkout.orderSummary') }}</h2>
+        </div>
         <div class="space-y-2 text-sm tabular-nums text-slate-700 [&>div]:gap-3 [&>div>span:last-child]:text-end">
           <p v-if="!orderSummaryReady" class="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700" role="status">
             {{ t('checkout.verifyingTotals') }}
@@ -2346,7 +2354,7 @@ onBeforeUnmount(() => {
         </p>
 
         <!-- Submit Order -->
-        <button v-if="!pendingAmwalOrder" type="button" :disabled="isSubmitting || !currentCheckoutReconciled || cart.cartItems.length === 0" :aria-describedby="transferInvalid ? 'payment-error-summary' : undefined" @click="submitOrder" class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2f5fb6] px-4 py-3 text-sm font-semibold text-white
+        <button v-if="!pendingAmwalOrder" type="button" :disabled="isSubmitting || !currentCheckoutReconciled || cart.cartItems.length === 0" :aria-describedby="transferInvalid ? 'payment-error-summary' : undefined" @click="submitOrder" class="purchase-primary mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#2f5fb6] px-4 py-3 text-sm font-semibold text-white
             hover:bg-[#234a92] disabled:bg-slate-200 disabled:text-slate-600">
           <svg v-if="isSubmitting" class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg"
             fill="none" viewBox="0 0 24 24" aria-hidden="true">
@@ -2361,18 +2369,3 @@ onBeforeUnmount(() => {
     </div>
   </main>
 </template>
-
-<style scoped>
-@media (min-width: 100rem) {
-  .payment-layout { grid-template-columns: minmax(0, 1fr) 29%; gap: var(--page-gap); }
-  .payment-options {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    align-items: start;
-    gap: var(--page-gap);
-  }
-  .payment-options > div { margin-block: 0; }
-  .payment-method { grid-area: 1 / 2 / span 2; }
-}
-</style>

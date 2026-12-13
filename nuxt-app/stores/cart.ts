@@ -1,3 +1,4 @@
+import { cartImagePath } from '~/utils/storefrontDelivery.js'
 // stores/cart.ts
 import { offerKey, offerSelection, sameOffer } from "~/utils/offerIdentity.js";
 import { defineStore } from "pinia";
@@ -126,8 +127,7 @@ export const useCartStore = defineStore("cart", () => {
       activeDiscount: p.Active_Discount ?? null,
       quantity: Number(row.Quantity ?? 0),
 
-      // image: depends on what you return from Products model
-      image: p.image?.Image_Path ?? undefined,
+      image: cartImagePath(p) || cartImagePath(row) || undefined,
 
       weight: Number(p.Weight_Kg ?? p.Weight ?? 0),
       length: Number(p.Length_Cm ?? p.Length ?? 0),
