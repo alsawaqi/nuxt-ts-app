@@ -9,7 +9,7 @@ import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon
 import HomeSlider from '~/components/HomeSlider.vue'
 
 const route = useRoute()
-const { t, locale, localePath, categoryName } = useStorefrontLocale()
+const { t, locale, localePath, categoryName, field } = useStorefrontLocale()
 
 const { $axios, $r2Url } = useNuxtApp();
 const config = useRuntimeConfig()
@@ -25,7 +25,9 @@ interface ProductBrand {
   id: number;
   name?: string;
   Brand_Name?: string;
-  Brands_Image_Path: string;
+  Products_Brands_Name?: string;
+  Products_Brands_Name_Ar?: string | null;
+  Brands_Image_Path?: string | null;
 }
 
 const hideBanner = ref(false)
@@ -58,7 +60,22 @@ const { data: homeTaxonomy, error: taxonomyError, refresh: refreshTaxonomy } = a
 )
 
 const departments = computed<ProductDepartment[]>(() => homeTaxonomy.value.departments)
-const productBrands = computed<ProductBrand[]>(() => homeTaxonomy.value.brands)
+const brandFilter = ref('')
+const productBrands = computed(() => {
+  const brands: ProductBrand[] = homeTaxonomy.value.brands
+  const order = new Intl.Collator(locale.value, { sensitivity: 'base', numeric: true })
+  return brands.map(brand => {
+    const name = field(brand, ['Products_Brands_Name', 'Brand_Name', 'name'])
+    const label = /^[.\s]+$/.test(name) ? brand.Products_Brands_Name?.trim() : name
+    return { ...brand, label: label || brand.Brand_Name || brand.name || '' }
+  }).sort((a, b) => order.compare(a.label, b.label))
+})
+const matchingBrands = computed(() => {
+  const query = brandFilter.value.trim().toLowerCase()
+  if (!query) return productBrands.value
+  return productBrands.value.filter(brand => brand.label.toLowerCase().includes(query)
+    || brand.Products_Brands_Name?.toLowerCase().includes(query))
+})
 
 const siteUrl = computed(() => String(config.public.siteUrl || ''))
 
@@ -377,13 +394,27 @@ const crumbs = computed(() => {
     </section>
 
     <section v-else-if="showingBrands" id="brand">
-      <h1 class="mb-5 text-2xl font-bold text-slate-950">{{ t('home.ourBrands') }}</h1>
-      <div class="directory-grid">
-        <div v-for="brand in productBrands" :key="brand.id" class="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center text-sm font-semibold">
-          <StorefrontImage :src="imageSrc(brand.Brands_Image_Path)" alt="" class="h-16 w-full object-contain" />
-          {{ brand.Brand_Name || brand.name }}
+      <div class="directory-toolbar">
+        <div class="directory-title">
+          <h1>{{ t('home.ourBrands') }}</h1>
+          <span class="directory-count" role="status">
+            {{ brandFilter.trim() ? matchingBrands.length + ' / ' : '' }}{{ productBrands.length }}
+          </span>
         </div>
+        <label class="directory-filter">
+          <MagnifyingGlassIcon class="size-5 shrink-0 text-slate-500" aria-hidden="true" />
+          <input v-model="brandFilter" type="search" :placeholder="t('home.filterBrands')"
+            :aria-label="t('home.filterBrands')" autocomplete="off" @keydown.esc="brandFilter = ''" />
+        </label>
       </div>
+      <ul v-if="matchingBrands.length" class="directory-grid">
+        <li v-for="brand in matchingBrands" :key="brand.id" class="brand-item">
+          <StorefrontImage v-if="brand.Brands_Image_Path?.trim()" :src="imageSrc(brand.Brands_Image_Path)"
+            alt="" :width="128" :height="128" sizes="64px" class="size-16 shrink-0 object-contain" />
+          <bdi>{{ brand.label }}</bdi>
+        </li>
+      </ul>
+      <p v-else role="status" class="py-12 text-center text-slate-600">{{ t('home.noBrands') }}</p>
     </section>
 
     <section v-else id="categories" :aria-busy="loadingCategories">
@@ -585,8 +616,23 @@ const crumbs = computed(() => {
 .directory-views button[aria-pressed="true"] { background: #205cc5; color: white; }
 .directory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(clamp(12rem, 14.2vw, 15rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(14rem, 16.7vw, 19.5rem), 1fr));
   gap: var(--gap);
+}
+.brand-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  min-height: 6.25rem;
+  border: 1px solid var(--outline);
+  border-radius: 0.75rem;
+  background: white;
+  text-align: center;
+  font-size: clamp(1rem, 0.95vw, 1.25rem);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .directory-item {
   display: flex;
@@ -629,6 +675,8 @@ const crumbs = computed(() => {
 }
 @media (max-width: 39.99rem) {
   .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .directory-grid .directory-image { margin: 0.625rem 0.625rem 0; aspect-ratio: 6 / 5; }
+  .brand-item { flex-direction: column; padding: 0.75rem; font-size: 0.9rem; }
   .directory-title h1 { font-size: 1.35rem; }
   .directory-item { font-size: 0.875rem; border-radius: 0.625rem; }
   .directory-caption { padding: 0.7rem; gap: 0.2rem; }

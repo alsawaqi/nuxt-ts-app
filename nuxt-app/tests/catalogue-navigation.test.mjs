@@ -6,7 +6,7 @@ import { setImmediate } from 'node:timers/promises'
 import ts from 'typescript'
 import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
-import { categoryDisplayName } from '../utils/storefrontI18n.js'
+import { categoryDisplayName, localizedField } from '../utils/storefrontI18n.js'
 
 test('category labels fall back to the real name for a dot placeholder', () => {
   const row = { Product_Sub_Sub_Department_Name: 'Air Compressor Accessories', Product_Sub_Sub_Department_Name_Ar: ' . ' }
@@ -16,7 +16,7 @@ test('category labels fall back to the real name for a dot placeholder', () => {
   assert.equal(categoryDisplayName({ name: '.' }, 'ar'), '')
 })
 
-async function catalogue() {
+async function catalogue(brands = [], language = 'en') {
   const file = new URL('../pages/index.vue', import.meta.url)
   const { descriptor } = parse(readFileSync(file, 'utf8'), { filename: file.pathname })
   const { content } = compileScript(descriptor, { id: 'directory-test' })
@@ -28,7 +28,7 @@ async function catalogue() {
   const exports = {}
   const data = {
     '/api/productdepartment': [{ id: 1, name: 'Motors' }, { id: 2, name: 'Electrical' }],
-    '/api/productbrand': [],
+    '/api/productbrand': brands,
     '/api/categories/1/subcategories': [{ id: '3', name: 'Induction' }, { id: 4, name: 'Other' }],
     '/api/subcategories/3/subsubcategories': [{ id: 5, name: 'Three phase', Slug: 'three-phase' }],
   }
@@ -42,7 +42,10 @@ async function catalogue() {
     useRouter: () => ({}),
     useHead() {},
     useRuntimeConfig: () => ({ public: {} }),
-    useStorefrontLocale: () => ({ categoryName: row => row?.name, localePath: x => x, t: key => key }),
+    useStorefrontLocale: () => ({
+      categoryName: row => row?.name, localePath: x => x, t: key => key,
+      locale: vue.ref(language), field: (row, fields) => localizedField(row, fields, language),
+    }),
     useNuxtApp: () => ({
       $axios: { async get(url) { requests.push(url); return { data: data[url] } } },
     }),
@@ -85,4 +88,31 @@ test('all views share a filter scoped to each category level without downloading
     '/api/productdepartment', '/api/productbrand', '/api/categories/1/subcategories',
     '/api/subcategories/3/subsubcategories',
   ])
+})
+
+test('brands display the API name with or without a logo and filter independently of categories', async () => {
+  const { page, requests } = await catalogue([
+    { id: 1, Products_Brands_Name: 'Wika', Brands_Image_Path: null },
+    { id: 2, Products_Brands_Name: 'ABB', Brands_Image_Path: 'brands/example.jpg' },
+    { id: 3, Brand_Name: 'Legacy' },
+  ])
+  assert.deepEqual(Array.from(page.matchingBrands.value, brand => brand.label), ['ABB', 'Legacy', 'Wika'])
+  page.brandFilter.value = ' WIK '
+  assert.equal(page.matchingBrands.value.length, 1)
+  assert.equal(page.matchingBrands.value[0].label, 'Wika')
+  assert.equal(page.nameFilter.value, '')
+  assert.deepEqual(requests, ['/api/productdepartment', '/api/productbrand'])
+})
+
+test('Arabic brand names fall back to the original name and either name is searchable', async () => {
+  const { page } = await catalogue([
+    { id: 1, Products_Brands_Name: 'Air', Products_Brands_Name_Ar: 'هواء' },
+    { id: 2, Products_Brands_Name: 'Power', Products_Brands_Name_Ar: '.' },
+  ], 'ar')
+  page.brandFilter.value = 'air'
+  assert.equal(page.matchingBrands.value[0].label, 'هواء')
+  page.brandFilter.value = 'هواء'
+  assert.equal(page.matchingBrands.value[0].id, 1)
+  page.brandFilter.value = 'Power'
+  assert.equal(page.matchingBrands.value[0].label, 'Power')
 })
