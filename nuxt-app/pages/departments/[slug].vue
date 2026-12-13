@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isFreshDirectory } from '~/utils/directoryCache.js'
 definePageMeta({
   layout: 'layouts',
   alias: ['/ar/departments/:slug'],
@@ -446,13 +447,17 @@ const resetCategoryPage = () => {
 
 // Return a serializable payload instead of mutating plain refs during SSR.
 // The browser hydrates it once; filters still fetch live prices when changed.
+const { data: directory } = useNuxtData('storefront-home-departments')
 const categoryKey = computed(() => `storefront-category:${slug.value}:${parentDeptId.value || ''}:${parentSubId.value || ''}`)
 const { data: categoryData, error: categoryError } = await useAsyncData(categoryKey, async () => {
   try {
+    const knownDepartments = isFreshDirectory(directory.value) ? directory.value.items : null
     const [department, productResponse, departments, subs] = await Promise.all([
       $axios.get(`/api/subsubdepartments/${slug.value}`),
       $axios.get(`/api/products/${slug.value}`, { params: { filters: '{}' } }),
-      parentDeptId.value ? $axios.get('/api/productdepartment') : Promise.resolve({ data: [] }),
+      parentDeptId.value && !knownDepartments
+        ? $axios.get('/api/productdepartment')
+        : Promise.resolve({ data: knownDepartments ?? [] }),
       parentDeptId.value && parentSubId.value
         ? $axios.get(`/api/categories/${parentDeptId.value}/subcategories`)
         : Promise.resolve({ data: [] }),

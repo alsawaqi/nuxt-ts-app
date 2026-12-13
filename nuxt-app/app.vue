@@ -9,6 +9,7 @@ useHead({
 
 <template>
   <div class="min-h-screen flex flex-col">
+    <NuxtLoadingIndicator color="#36b7ed" :height="3" :throttle="100" />
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>

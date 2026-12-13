@@ -4,6 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { setImmediate } from 'node:timers/promises'
 import ts from 'typescript'
+import { directoryCache, isFreshDirectory } from '../utils/directoryCache.js'
 import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { categoryDisplayName, localizedField } from '../utils/storefrontI18n.js'
@@ -36,7 +37,7 @@ async function catalogue(brands = [], language = 'en') {
     exports,
     require: name => name === 'vue'
       ? { ...vue, onMounted() {}, withAsyncContext: fn => [fn(), () => {}] }
-      : {},
+      : { directoryCache, isFreshDirectory },
     definePageMeta() {},
     useRoute: () => route,
     useRouter: () => ({}),
@@ -49,7 +50,17 @@ async function catalogue(brands = [], language = 'en') {
     useNuxtApp: () => ({
       $axios: { async get(url) { requests.push(url); return { data: data[url] } } },
     }),
-    useAsyncData: async (_, fetcher) => ({ data: vue.ref(await fetcher()) }),
+    useAsyncData: async (_, fetcher, options) => {
+      const data = vue.ref()
+      const status = vue.ref('idle')
+      const execute = async () => {
+        status.value = 'pending'
+        data.value = await fetcher()
+        status.value = 'success'
+      }
+      if (options.immediate !== false) await execute()
+      return { data, status, execute }
+    },
   })
   const page = await exports.default.setup({}, { expose() {} })
   async function follow(location) {
@@ -57,6 +68,7 @@ async function catalogue(brands = [], language = 'en') {
       .filter(([, value]) => value != null).map(([key, value]) => [key, String(value)]))
     await setImmediate()
   }
+  if (brands.length) await follow({ query: { section: 'brand' } })
   return { page, follow, requests }
 }
 
@@ -85,7 +97,7 @@ test('all views share a filter scoped to each category level without downloading
   page.clearFilter()
   assert.equal(page.categoryItems.value.length, 2)
   assert.deepEqual(requests, [
-    '/api/productdepartment', '/api/productbrand', '/api/categories/1/subcategories',
+    '/api/productdepartment', '/api/categories/1/subcategories',
     '/api/subcategories/3/subsubcategories',
   ])
 })
@@ -126,4 +138,26 @@ test('translated legacy brands remain searchable by both older name fields', asy
   assert.equal(page.matchingBrands.value[0]?.label, 'هواء')
   page.brandFilter.value = 'tools'
   assert.equal(page.matchingBrands.value[0]?.label, 'أدوات')
+})
+
+test('the brand directory loads on demand and is reused across section changes', async () => {
+  const { follow, requests } = await catalogue()
+  assert.deepEqual(requests, ['/api/productdepartment'])
+  await follow({ query: { section: 'brand' } })
+  await follow({ query: {} })
+  await follow({ query: { section: 'brand' } })
+  assert.deepEqual(requests, ['/api/productdepartment', '/api/productbrand'])
+})
+
+test('directory data expires, is scoped to the app and never overrides explicit refresh', () => {
+  const entry = { loadedAt: Date.now(), items: [] }
+  const app = { payload: { data: { brands: entry } }, isHydrating: false }
+  const initial = { cause: 'initial' }
+  assert.equal(directoryCache('brands', app, initial), entry)
+  assert.equal(directoryCache('brands', { payload: { data: {} } }, initial), undefined)
+  assert.equal(directoryCache('brands', app, { cause: 'refresh:manual' }), undefined)
+  entry.loadedAt -= 61_000
+  assert.equal(directoryCache('brands', app, initial), undefined)
+  app.isHydrating = true
+  assert.equal(directoryCache('brands', app, initial), entry)
 })

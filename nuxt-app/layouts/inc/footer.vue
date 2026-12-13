@@ -12,18 +12,7 @@ const currentYear = new Date().getFullYear()
             <img src="/logonew1.jpg" width="84" height="42" alt="ISC" class="rounded bg-white p-1" loading="lazy" />
             Industrial Supplies Center LLC
           </NuxtLink>
-          <div class="mt-5 flex flex-wrap gap-x-6 gap-y-3 text-xs">
-            <div class="flex items-center gap-2">
-              {{ t('nav.payments') }}
-              <img v-for="name in ['Visa', 'Mastercard', 'Cash']" :key="name" :src="'/images/' + name.toLowerCase() + '.png'"
-                :alt="name" class="h-5 rounded bg-white p-0.5" loading="lazy" />
-            </div>
-            <div class="flex items-center gap-2">
-              {{ t('nav.shipping') }}
-              <img v-for="name in ['DHL', 'FedEx']" :key="name" :src="'/images/' + name.toLowerCase() + '.png'"
-                :alt="name" class="h-5 rounded bg-white p-0.5" loading="lazy" />
-            </div>
-          </div>
+          <StoreServiceMarks class="mt-5" />
         </div>
         <div>
           <h3 class="mb-2 font-semibold text-white">{{ t('footer.orderSupport') }}</h3>

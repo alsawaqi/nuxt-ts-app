@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { directoryCache } from '~/utils/directoryCache.js'
 import { useAsyncData, useNuxtApp, useRuntimeConfig } from '#imports'
 
 type Slide = {
@@ -20,18 +21,11 @@ const { $axios } = useNuxtApp() as any
 const config = useRuntimeConfig()
 const { field, t } = useStorefrontLocale()
 
-const { data: sliderData } = await useAsyncData<Slide[]>(
-  'storefront-home-sliders',
-  async () => {
-    try {
-      return await $axios.get('/api/ui-sliders').then((response: any) => response.data || [])
-    } catch {
-      return []
-    }
-  },
-  { default: () => [] },
-)
-const slides = computed(() => sliderData.value || [])
+const { data: sliderData } = await useAsyncData('storefront-home-sliders', async () => {
+  const { data } = await $axios.get('/api/ui-sliders')
+  return { items: (data || []) as Slide[], loadedAt: Date.now() }
+}, { lazy: true, getCachedData: directoryCache })
+const slides = computed(() => sliderData.value?.items ?? [])
 const reducedMotion = ref(false)
 onMounted(() => { reducedMotion.value = window.matchMedia('(prefers-reduced-motion: reduce)').matches })
 

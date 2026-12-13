@@ -212,7 +212,7 @@ const reviewForm = reactive({ rating: 5, title: '', body: '' })
 const questionForm = reactive({ question: '' })
 const ratingDisplay = computed(() => formatRatingSummary(reviewSummary.value))
 const ratingStars = computed(() => starStates(reviewSummary.value.average_rating))
-const relatedProducts = ref<any[]>([])
+const relatedProducts = ref<any[] | null>(null)
 const recentlyViewedProducts = ref<any[]>([])
 const siteUrl = computed(() => String(config.public.siteUrl || ''))
 const baseProductPath = computed(() => `/product/${product.value?.Slug || slug.value}`)
@@ -497,7 +497,8 @@ async function loadProductPage() {
       product: current,
       offers: data.offers || [],
       summary: data.review_summary,
-      related: await fetchRelatedProducts(current),
+      // Preserve crawlable suggestions on direct visits. SPA navigation can render first.
+      related: import.meta.server ? await fetchRelatedProducts(current) : null,
     }
   } catch (error: any) {
     const missing = Number(error?.response?.status || error?.statusCode || error?.status) === 404
@@ -512,7 +513,7 @@ function applyProductPage(page: Awaited<ReturnType<typeof loadProductPage>>) {
   product.value = page.product
   sellerOffers.value = page.offers
   reviewSummary.value = page.summary || { average_rating: '0.00', review_count: 0, distribution: {} }
-  relatedProducts.value = page.related
+  if (relatedProducts.value === null) relatedProducts.value = page.related
 }
 
 const offerLoading = ref(false)
@@ -625,7 +626,7 @@ const resetProductPage = () => {
   reviewSummary.value = { average_rating: '0.00', review_count: 0, distribution: {} }
   reviews.value = []
   questions.value = []
-  relatedProducts.value = []
+  relatedProducts.value = null
   features.value = []
   is_active.value = []
   quantity.value = 1
@@ -641,6 +642,12 @@ applyProductPage(initialPage.value)
 async function loadClientDetails() {
   const current = slug.value
   loadLocalFav()
+  const item = product.value
+  if (item && relatedProducts.value === null) {
+    void fetchRelatedProducts(item).then(items => {
+      if (slug.value === current && product.value?.id === item.id) relatedProducts.value = items
+    })
+  }
   await Promise.all([getProductFeatures(), fetchProductEngagement()])
   if (slug.value === current) rememberRecentlyViewedProduct()
 }
@@ -1034,8 +1041,8 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
           </div>
         </div>
       </div>
-      <div v-if="relatedProducts.length || recentlyViewedProducts.length" class="product-suggestions grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section v-if="relatedProducts.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div v-if="relatedProducts?.length || recentlyViewedProducts.length" class="product-suggestions grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section v-if="relatedProducts?.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.relatedProducts') }}</h2>
             <NuxtLink v-if="subSub?.Slug" :to="localePath(`/departments/${subSub.Slug}`)" class="text-sm font-semibold text-cyan-700 hover:text-cyan-900">

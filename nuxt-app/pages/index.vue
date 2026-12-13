@@ -6,6 +6,7 @@
 import { ref, watch, onMounted, computed } from 'vue'
 import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
 import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { directoryCache, isFreshDirectory } from '~/utils/directoryCache.js'
 import HomeSlider from '~/components/HomeSlider.vue'
 
 const route = useRoute()
@@ -38,31 +39,29 @@ const views = [
   { name: 'pie', label: 'home.pieView', icon: ChartPieIcon },
 ] as const
 const showingBrands = computed(() => route.query.section === 'brand')
-const { data: homeTaxonomy, error: taxonomyError, refresh: refreshTaxonomy } = await useAsyncData(
-  'storefront-home-taxonomy',
-  async () => {
-    const [departmentsResponse, brandsResponse] = await Promise.all([
-      $axios.get('/api/productdepartment'),
-      $axios.get('/api/productbrand'),
-    ])
+const [departmentData, brandData] = await Promise.all([
+  useAsyncData('storefront-home-departments', async () => {
+    const { data } = await $axios.get('/api/productdepartment')
+    return { items: (data || []) as ProductDepartment[], loadedAt: Date.now() }
+  }, { getCachedData: directoryCache }),
+  useAsyncData('storefront-home-brands', async () => {
+    const { data } = await $axios.get('/api/productbrand')
+    return { items: (data || []) as ProductBrand[], loadedAt: Date.now() }
+  }, { immediate: showingBrands.value, getCachedData: directoryCache }),
+])
 
-    return {
-      departments: departmentsResponse.data || [],
-      brands: brandsResponse.data || [],
-    }
-  },
-  {
-    default: () => ({
-      departments: [] as ProductDepartment[],
-      brands: [] as ProductBrand[],
-    }),
-  },
-)
-
-const departments = computed<ProductDepartment[]>(() => homeTaxonomy.value.departments)
+// Brands shares the home route. Only load that directory when someone opens it.
+watch(showingBrands, (visible) => {
+  if (visible && brandData.status.value !== 'pending' && !isFreshDirectory(brandData.data.value)) {
+    void brandData.execute()
+  }
+})
+const taxonomyError = computed(() => (showingBrands.value ? brandData : departmentData).error.value)
+const refreshTaxonomy = () => (showingBrands.value ? brandData : departmentData).refresh()
+const departments = computed<ProductDepartment[]>(() => departmentData.data.value?.items ?? [])
 const brandFilter = ref('')
 const productBrands = computed(() => {
-  const brands: ProductBrand[] = homeTaxonomy.value.brands
+  const brands: ProductBrand[] = brandData.data.value?.items ?? []
   const order = new Intl.Collator(locale.value, { sensitivity: 'base', numeric: true })
   return brands.map(brand => {
     const name = field(brand, ['Products_Brands_Name', 'Brand_Name', 'name'])
@@ -409,7 +408,8 @@ const crumbs = computed(() => {
             :aria-label="t('home.filterBrands')" autocomplete="off" @keydown.esc="brandFilter = ''" />
         </label>
       </div>
-      <ul v-if="matchingBrands.length" class="directory-grid">
+      <p v-if="brandData.status.value === 'pending'" role="status" class="py-12 text-center text-slate-600">{{ t('common.loading') }}</p>
+      <ul v-else-if="matchingBrands.length" class="directory-grid">
         <li v-for="brand in matchingBrands" :key="brand.id" class="brand-item">
           <StorefrontImage v-if="brand.Brands_Image_Path?.trim()" :src="imageSrc(brand.Brands_Image_Path)"
             alt="" :width="128" :height="128" sizes="64px" class="size-16 shrink-0 object-contain" />
