@@ -243,7 +243,7 @@ onMounted(async () => {
       <div class="text-xs text-slate-500">{{ t('profile.subtitle') }}</div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="profile-editor bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
       <!-- Top Bar -->
       <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2">
         <div class="text-sm font-medium text-slate-700">{{ t('profile.personalInfo') }}</div>
@@ -361,11 +361,11 @@ onMounted(async () => {
       </div>
 
       <!-- Security -->
-      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50/60">
+      <div class="security-heading px-4 py-3 border-t border-slate-200 bg-slate-50/60">
         <div class="text-sm font-medium text-slate-700">{{ t('profile.security') }}</div>
       </div>
 
-      <div class="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="security-inputs p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="md:col-span-1">
           <label class="block text-sm font-medium text-slate-700 mb-1.5">{{ t('profile.currentPassword') }}</label>
           <div class="relative">
@@ -471,3 +471,17 @@ onMounted(async () => {
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (min-width: 120rem) {
+  .profile-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .profile-editor > div { grid-column: 1 / -1; }
+  .profile-editor > :first-child, .profile-editor > :nth-child(2) { grid-column: 1; }
+  .profile-editor > .security-heading { grid-area: 1 / 2; border-top: none; border-bottom-width: 1px; }
+  .profile-editor > .security-inputs { grid-area: 2 / 2; grid-template-columns: minmax(0, 1fr); }
+  .security-heading, .security-inputs { border-inline-start: 1px solid #e2e8f0; }
+}
+</style>

@@ -1,19 +1,64 @@
 <script setup lang="ts">
+import { ArrowRightIcon, TagIcon, EnvelopeIcon } from '@heroicons/vue/24/outline'
+
 defineProps<{ wide?: boolean }>()
+const { t, localePath } = useStorefrontLocale()
 </script>
 
 <template>
-  <main class="flex min-h-[60dvh] items-center justify-center px-3 py-6 sm:px-6 sm:py-12">
-    <div class="auth-panel w-full min-w-0 rounded-xl border border-slate-200 bg-white px-5 py-6 text-slate-900 shadow-sm sm:p-9"
-      :class="wide ? 'max-w-3xl' : 'max-w-md'">
+  <main class="store-frame store-page access-page" :class="{ 'access-wide': wide }">
+    <div class="auth-panel min-w-0 rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-sm">
       <slot />
     </div>
+    <aside class="access-catalogue" :aria-label="t('home.shopByCategory')">
+      <NuxtLink :to="{ path: localePath('/'), query: { section: 'categories' }, hash: '#categories' }"
+        class="inline-flex min-h-12 items-center gap-4 rounded-lg bg-cyan-300 px-5 py-3 font-bold text-slate-950 hover:bg-cyan-200">
+        {{ t('home.shopByCategory') }}
+        <ArrowRightIcon class="size-5 rtl:rotate-180" aria-hidden="true" />
+      </NuxtLink>
+      <div class="mt-5 flex flex-wrap gap-x-7">
+        <NuxtLink :to="{ path: localePath('/'), query: { section: 'brand' } }" class="inline-flex min-h-11 items-center gap-2 hover:underline">
+          <TagIcon class="size-5" aria-hidden="true" />{{ t('nav.brands') }}
+        </NuxtLink>
+        <NuxtLink :to="localePath('/contact')" class="inline-flex min-h-11 items-center gap-2 hover:underline">
+          <EnvelopeIcon class="size-5" aria-hidden="true" />{{ t('nav.contact') }}
+        </NuxtLink>
+      </div>
+    </aside>
   </main>
 </template>
 
 <style scoped>
-.auth-panel {
-  overflow-wrap: anywhere;
+.access-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+.auth-panel { padding: clamp(1.25rem, 3vw, 4.5rem); }
+.access-catalogue { display: none; }
+@media (min-width: 48rem) {
+  .access-page { grid-template-columns: minmax(23rem, min(41%, 49rem)) minmax(0, 1fr); }
+  .auth-panel { display: flex; flex-direction: column; justify-content: center; }
+  .access-catalogue {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    border-radius: 1rem;
+    min-height: clamp(25rem, 48dvh, 43rem);
+    padding: clamp(1.5rem, 3vw, 5.5rem);
+    background: linear-gradient(0deg, #051b37 0%, #051b37db 15%, transparent 60%),
+                #061e34 url('/images/industrial-motor.webp') 87% center / cover no-repeat;
+    color: white;
+    font-weight: 600;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .access-wide { grid-template-columns: minmax(0, 1fr); }
+  .access-wide .access-catalogue { display: none; }
+}
+@media (min-width: 64rem) {
+  .access-wide { grid-template-columns: min(61%, 66rem) minmax(0, 1fr); }
 }
 
 .auth-panel :deep(input:not([type='checkbox'])) {

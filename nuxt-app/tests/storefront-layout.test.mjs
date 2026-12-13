@@ -98,3 +98,21 @@ test('category grids show whole images and align the first line of every label',
   assert.match(home, /\.directory-grid \.directory-caption \{[^}]*align-items: flex-start;[^}]*text-align: center/)
   assert.ok(home.includes(`<ChevronRightIcon v-if="viewMode === 'list'"`))
 })
+
+test('customer pages use the shared storefront edges in every checkout state', async () => {
+  for (const page of ['index', 'account/index', 'cart/index', 'contact', 'departments/[slug]', 'product/[slug]', 'policies/[slug]']) {
+    const view = await source('pages/' + page + '.vue')
+    assert.match(view, /class="[^"]*store-frame/, page)
+  }
+  const checkout = await source('pages/cart/checkout.vue')
+  assert.equal(checkout.match(/<main[^>]*store-frame/g)?.length, 3)
+})
+
+test('access pages share a form-first layout and localized store navigation', async () => {
+  for (const page of ['login', 'register', 'forgot-password', 'reset-password', 'already-verified', 'verify-error', 'verified-success']) {
+    assert.match(await source('pages/' + page + '.vue'), /<AuthPanel/)
+  }
+  const panel = await source('components/AuthPanel.vue')
+  assert.match(panel, /<main class="store-frame[^>]+>[\s\S]*<slot \/>[\s\S]*<aside/)
+  assert.ok(panel.includes("localePath('/contact')"))
+})

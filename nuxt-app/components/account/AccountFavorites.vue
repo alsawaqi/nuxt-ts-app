@@ -86,7 +86,7 @@ onMounted(fetchFavorites)
     </div>
 
     <!-- Loading -->
-    <div v-if="loading" class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+    <div v-if="loading" class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[100rem]:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
       <div v-for="i in 6" :key="i" class="animate-pulse rounded-xl border border-slate-200 p-3">
         <div class="h-28 bg-slate-100 rounded-md mb-3"></div>
         <div class="h-4 bg-slate-100 rounded w-3/4 mb-2"></div>
@@ -102,7 +102,7 @@ onMounted(fetchFavorites)
     </div>
 
     <!-- Grid -->
-    <div v-else class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+    <div v-else class="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[100rem]:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
       <div
         v-for="p in favorites"
         :key="p.id"

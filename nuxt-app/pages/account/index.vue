@@ -308,7 +308,7 @@ onMounted(async (): Promise<void> => {
 </script>
 
 <template>
-  <div class="account-page mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
+  <div class="account-page store-frame store-page">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 sm:mb-7">
       <div class="flex min-w-0 items-center gap-3 sm:gap-4">
         <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 font-bold text-[#2f5fb6] sm:size-16 sm:text-xl">
@@ -331,7 +331,7 @@ onMounted(async (): Promise<void> => {
       </div>
     </div>
 
-    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-7">
+    <div class="account-layout grid grid-cols-1 items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-7">
       <nav :aria-label="t('nav.account')" class="lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:p-2">
         <select v-model="activeTab" :aria-label="t('nav.account')"
           class="min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-[#2f5fb6] lg:hidden">
@@ -417,8 +417,20 @@ onMounted(async (): Promise<void> => {
 </template>
 
 <style scoped>
-.account-page {
-  overflow-wrap: anywhere;
+@media (min-width: 80rem) {
+  .account-layout {
+    grid-template-columns: clamp(15rem, 18vw, 26rem) minmax(0, 1fr);
+    gap: var(--page-gap);
+  }
+  .account-layout > nav {
+    --nav-top: clamp(8.5rem, 9.5vw, 10.5rem);
+    top: var(--nav-top);
+    max-height: calc(100dvh - var(--nav-top) - 1rem);
+  }
+  .account-layout > nav button {
+    min-height: clamp(3rem, 2.5vw, 4rem);
+    padding-inline: clamp(0.875rem, 1vw, 1.75rem);
+  }
 }
 
 .account-page :deep(:is(input, textarea, select)) {

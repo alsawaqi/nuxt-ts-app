@@ -83,7 +83,7 @@
   }
 }
 
-/* Shared horizontal edges for navigation, the directory and the footer. */
+/* Shared horizontal edges for navigation, page content and footer. */
 .store-frame {
   width: calc(100% - 2 * clamp(0.75rem, 3.6vw, 8rem));
   max-width: 202rem;
@@ -92,4 +92,25 @@
 
 @media (min-width: 120rem) {
   .store-header, .store-frame { --store-type: clamp(1rem, 0.6vw, 1.25rem); }
+}
+
+.store-page {
+  --page-gap: clamp(1.25rem, 1.55vw, 2.75rem);
+  --panel-pad: clamp(1.25rem, 1.35vw, 2.5rem);
+  padding-block: var(--page-gap) calc(var(--page-gap) * 1.5);
+  overflow-wrap: anywhere;
+}
+
+.store-page :where(input, textarea, select, button, a, summary) {
+  scroll-margin-block: 11rem 5rem;
+}
+
+@media (min-width: 100rem) {
+  .store-page { font-size: clamp(1rem, 0.64vw, 1.25rem); }
+  .store-page :where(h1) { text-wrap: balance; }
+  .store-page h1 { font-size: clamp(2rem, 1.55vw, 3rem); line-height: 1.15; }
+  .store-page .text-xs { font-size: clamp(0.75rem, 0.52vw, 1rem); line-height: 1.45; }
+  .store-page .text-sm { font-size: clamp(0.875rem, 0.6vw, 1.125rem); line-height: 1.45; }
+  .store-page .text-base { font-size: clamp(1rem, 0.7vw, 1.25rem); line-height: 1.45; }
+  .store-page h2, .store-page h3 { font-size: clamp(1.15rem, 0.95vw, 1.625rem); line-height: 1.3; }
 }

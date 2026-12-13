@@ -996,8 +996,8 @@ onBeforeUnmount(() => {
 
 
 <template>
-  <main class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
-    <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:items-start lg:gap-6">
+  <main class="store-frame store-page text-slate-900">
+    <div class="basket-layout lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:items-start lg:gap-6">
 
       <div class="min-w-0">
         <header class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 sm:mb-5">
@@ -1158,7 +1158,7 @@ onBeforeUnmount(() => {
       </div>
 
       <aside class="contents lg:block lg:min-w-0 lg:rounded-xl lg:shadow-sm">
-        <div class="mt-5 space-y-5 rounded-t-xl border border-b-0 border-slate-200 bg-white p-4 sm:p-5 lg:mt-0">
+        <div class="basket-delivery mt-5 space-y-5 rounded-t-xl border border-b-0 border-slate-200 bg-white p-4 sm:p-5 lg:mt-0">
           <!-- Delivery -->
           <details open>
             <summary class="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg">
@@ -1278,7 +1278,8 @@ onBeforeUnmount(() => {
             </div>
           </details>
 
-          <!-- Totals -->
+        </div>
+        <div class="basket-summary rounded-none border-x border-slate-200 bg-white px-4 pb-4 sm:px-5 sm:pb-5">
           <div class="border-t border-slate-200 pt-4">
             <h3 class="mb-3 text-base font-semibold">{{ t('cart.summary') }}</h3>
             <div class="space-y-2 text-sm tabular-nums text-slate-700 [&>div]:gap-3 [&>div>span:last-child]:text-end">
@@ -1297,7 +1298,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </div>
-        <div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border border-slate-200 bg-white px-3 py-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(15_23_42_/_6%)] sm:px-5 lg:static lg:block lg:py-5 lg:shadow-none">
+        <div class="basket-actions sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border border-slate-200 bg-white px-3 py-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(15_23_42_/_6%)] sm:px-5 lg:static lg:block lg:py-5 lg:shadow-none">
           <div class="text-sm font-semibold tabular-nums lg:flex lg:justify-between lg:gap-2 lg:text-lg">
             <span>{{ t('cart.total') }}</span>
             <span class="block text-base font-bold text-[#2f5fb6] lg:text-end lg:text-lg">{{ t('common.omr') }} {{ grandTotal.toFixed(3) }}</span>
@@ -1414,6 +1415,22 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@media (min-width: 100rem) {
+  .basket-layout { grid-template-columns: minmax(0, 1fr) 49%; gap: var(--page-gap); }
+  .basket-layout > aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: var(--page-gap);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    box-shadow: none;
+  }
+  .basket-delivery { grid-row: 1 / span 2; border-radius: 0.75rem; border-bottom-width: 1px; }
+  .basket-summary { border-radius: 0.75rem 0.75rem 0 0; border-top-width: 1px; }
+  .basket-summary > div { border: none; }
+  .basket-actions { grid-column: 2; }
+}
+
 summary::-webkit-details-marker { display: none; }
 summary::after {
   content: '';

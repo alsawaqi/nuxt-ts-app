@@ -1875,29 +1875,32 @@ onBeforeUnmount(() => {
 
 <template>
 
-  <main class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8" v-if="isSuccess">
-    <div class="text-center mb-6">
-      <svg class="mx-auto mb-3 size-12 rounded-full bg-emerald-50 p-2 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-        <path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">{{ t('checkout.orderPlaced') }}</h1>
-      <p class="text-gray-700">{{ t('checkout.thankYouPdf') }}</p>
-    </div>
+  <main class="store-frame store-page text-slate-900" v-if="isSuccess">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-5">
+      <div>
+        <svg class="mb-3 size-12 rounded-full bg-emerald-50 p-2 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-3xl">{{ t('checkout.orderPlaced') }}</h1>
+        <p class="text-gray-700">{{ t('checkout.thankYouPdf') }}</p>
+      </div>
 
-    <!-- Actions -->
-    <div class="mb-5 flex flex-wrap items-center justify-center gap-2">
-      <a v-if="pdfUrl" :href="pdfUrl" download="invoice.pdf"
-        class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
-        {{ t('checkout.downloadInvoice') }}
-      </a>
-      <button v-if="pdfUrl" type="button" @click="onPrintPdf"
-        class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
-        {{ t('checkout.print') }}
-      </button>
-      <NuxtLink :to="localePath('/')"
-        class="inline-flex min-h-11 items-center rounded-lg bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a92]">
-        {{ t('checkout.goHome') }}
-      </NuxtLink>
+      <!-- Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <a v-if="pdfUrl" :href="pdfUrl" download="invoice.pdf"
+          class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
+          {{ t('checkout.downloadInvoice') }}
+        </a>
+        <button v-if="pdfUrl" type="button" @click="onPrintPdf"
+          class="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] hover:bg-blue-50">
+          {{ t('checkout.print') }}
+        </button>
+        <NuxtLink :to="localePath('/')"
+          class="inline-flex min-h-11 items-center rounded-lg bg-[#2f5fb6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#234a92]">
+          {{ t('checkout.goHome') }}
+        </NuxtLink>
+      </div>
+
     </div>
 
     <!-- PDF iframe -->
@@ -1913,7 +1916,7 @@ onBeforeUnmount(() => {
 
 
   <!-- STEP 1: Confirmation -->
-  <main v-else-if="step === 'confirm'" class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
+  <main v-else-if="step === 'confirm'" class="store-frame store-page text-slate-900">
     <div v-if="!currentCheckoutReconciled" class="rounded-lg border border-slate-200 bg-slate-50 px-5 py-6 text-sm text-slate-700" role="status">
       {{ t('checkout.verifyingTotals') }}
     </div>
@@ -1971,7 +1974,7 @@ onBeforeUnmount(() => {
 
 
 
-  <main class="mx-auto max-w-[1280px] px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-8" v-else-if="step === 'payment'">
+  <main class="store-frame store-page text-slate-900" v-else-if="step === 'payment'">
     <header class="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <h1 ref="paymentHeading" tabindex="-1" class="scroll-mt-40 text-2xl font-bold tracking-tight outline-none sm:text-3xl">{{ t('nav.checkout') }}</h1>
       <button type="button" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#2f5fb6] hover:underline disabled:text-slate-400" :disabled="amwalOperationInFlight" @click="returnToCart">
@@ -1979,9 +1982,9 @@ onBeforeUnmount(() => {
       </button>
     </header>
 
-    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:gap-6">
+    <div class="payment-layout grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(340px,32%)] lg:gap-6">
       <!-- Left Column -->
-      <div class="min-w-0 space-y-4 lg:space-y-5">
+      <div class="payment-options min-w-0 space-y-4 lg:space-y-5">
 
 
 
@@ -2101,7 +2104,7 @@ onBeforeUnmount(() => {
 
 
 
-        <div class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="payment-method min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h2 class="text-base font-semibold sm:text-lg mb-4">{{ t('checkout.choosePaymentMethod') }}</h2>
 
           <div v-if="amwalMessage && !pendingAmwalOrder" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -2335,7 +2338,7 @@ onBeforeUnmount(() => {
         </div>
 
         <p class="mt-4 text-xs leading-5 text-gray-600">
-          {{ t('checkout.policyNotice').split('{terms}')[0] }}
+          {{ t('checkout.policyIntro') }}
           <NuxtLink :to="localePath('/policies/terms')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('footer.terms') }}</NuxtLink>,
           <NuxtLink :to="localePath('/policies/privacy')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('footer.privacy') }}</NuxtLink>,
           <NuxtLink :to="localePath('/policies/shipping')" class="font-semibold text-[#2f5fb6] hover:underline">{{ t('policy.shipping') }}</NuxtLink>,
@@ -2358,3 +2361,18 @@ onBeforeUnmount(() => {
     </div>
   </main>
 </template>
+
+<style scoped>
+@media (min-width: 100rem) {
+  .payment-layout { grid-template-columns: minmax(0, 1fr) 29%; gap: var(--page-gap); }
+  .payment-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    gap: var(--page-gap);
+  }
+  .payment-options > div { margin-block: 0; }
+  .payment-method { grid-area: 1 / 2 / span 2; }
+}
+</style>

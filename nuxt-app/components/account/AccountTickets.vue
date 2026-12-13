@@ -148,7 +148,7 @@ onMounted(loadTickets)
 </script>
 
 <template>
-  <section class="space-y-5">
+  <section class="ticket-board space-y-5">
     <!-- Header / toolbar -->
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
@@ -192,7 +192,7 @@ onMounted(loadTickets)
     </div>
 
     <!-- New ticket -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="ticket-create rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
         <div class="text-sm font-medium text-slate-700">{{ tr('tickets.submitNew') }}</div>
       </div>
@@ -272,7 +272,7 @@ onMounted(loadTickets)
     </div>
 
     <!-- Tickets list -->
-    <div class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="ticket-list rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/60 flex items-center justify-between">
         <div class="text-sm font-medium text-slate-700">{{ tr('tickets.myTickets') }}</div>
         <div class="text-xs text-slate-500">{{ tr('tickets.showing', { shown: filtered.length, total: tickets?.length || 0 }) }}</div>
@@ -405,3 +405,17 @@ onMounted(loadTickets)
     </div>
   </section>
 </template>
+
+<style scoped>
+@media (min-width: 120rem) {
+  .ticket-board {
+    display: grid;
+    grid-template-columns: 38% minmax(0, 1fr);
+    align-items: start;
+    gap: var(--page-gap);
+  }
+  .ticket-board > div { grid-column: 1 / -1; margin-block: 0; }
+  .ticket-board > .ticket-create { grid-column: 1; }
+  .ticket-board > .ticket-list { grid-column: 2; }
+}
+</style>

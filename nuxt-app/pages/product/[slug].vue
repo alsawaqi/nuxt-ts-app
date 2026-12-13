@@ -673,7 +673,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
 })
 </script>
 <template>
-  <main class="mx-auto max-w-7xl px-3 py-5 text-slate-900 [overflow-wrap:anywhere] sm:px-6 sm:py-7">
+  <main class="store-frame store-page product-page text-slate-900">
     <nav :aria-label="locale === 'ar' ? 'مسار التنقل' : 'Breadcrumb'" class="mb-5">
       <ol class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <li>
@@ -723,7 +723,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
     </nav>
 
     <div v-if="!product" role="status" class="py-20 text-center text-slate-600">{{ t('common.loading') }}</div>
-    <div v-else class="grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_19rem]">
+    <div v-else class="product-overview grid grid-cols-1 items-start gap-5 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_19rem]">
       <div class="min-w-0">
         <div v-if="product?.images?.length" class="relative">
           <Swiper
@@ -738,8 +738,8 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
               :key="i"
               class="bg-white">
               <button type="button" @click="openLightbox(i)" :tabindex="i === activeIndex ? 0 : -1"
-                class="group flex aspect-[4/3] w-full cursor-zoom-in items-center justify-center p-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f5fb6] md:aspect-square">
-                <StorefrontImage :width="900" :height="900" sizes="xs:90vw sm:90vw md:45vw lg:600px"
+                class="product-stage group flex aspect-[4/3] w-full cursor-zoom-in items-center justify-center p-4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2f5fb6] md:aspect-square">
+                <StorefrontImage :width="900" :height="900" sizes="xs:90vw sm:90vw md:45vw lg:40vw xl:900px"
                   :src="`${$r2Url}/${img.Image_Path}`"
                   :alt="productName(product) || 'Product image'"
                   class="block h-full w-full object-contain transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.03]"
@@ -777,7 +777,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
             </div>
           </template>
         </div>
-        <div v-else class="flex aspect-[4/3] items-center justify-center rounded-xl border border-slate-200 bg-white md:aspect-square">
+        <div v-else class="product-stage flex aspect-[4/3] items-center justify-center rounded-xl border border-slate-200 bg-white md:aspect-square">
           <img src="/images/image-placeholder.svg" :alt="productName(product)" class="h-full w-full object-contain p-8" />
         </div>
         <!-- Thumbnails -->
@@ -1018,7 +1018,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
     <div v-if="product" class="mt-6 space-y-6">
       <div class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.specifications') }}</h2>
-        <div class="mt-4 grid gap-x-6 text-sm text-slate-700 md:grid-cols-2">
+        <div class="mt-4 grid gap-x-6 text-sm text-slate-700 md:grid-cols-2 min-[110rem]:grid-cols-3 min-[160rem]:grid-cols-4">
           <div
             v-for="(feature, i) in (features || [])"
             :key="i"
@@ -1034,7 +1034,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
           </div>
         </div>
       </div>
-      <div v-if="relatedProducts.length || recentlyViewedProducts.length" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div v-if="relatedProducts.length || recentlyViewedProducts.length" class="product-suggestions grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section v-if="relatedProducts.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.relatedProducts') }}</h2>
@@ -1042,7 +1042,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
               {{ t('common.viewAll') }}
             </NuxtLink>
           </div>
-          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 min-[130rem]:grid-cols-3 min-[165rem]:grid-cols-4 gap-3">
             <button
               v-for="item in relatedProducts"
               :key="`related-${item.id}`"
@@ -1073,7 +1073,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
 
         <section v-if="recentlyViewedProducts.length" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.recentlyViewed') }}</h2>
-          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 min-[130rem]:grid-cols-3 min-[165rem]:grid-cols-4 gap-3">
             <button
               v-for="item in recentlyViewedProducts"
               :key="`recent-${item.slug || item.id}`"
@@ -1221,3 +1221,21 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
     </div>
   </main>
 </template>
+
+<style scoped>
+.product-stage { max-height: clamp(19rem, 60dvh, 47rem); }
+@media (min-width: 80rem) {
+  .product-overview {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) clamp(19rem, 23vw, 42rem);
+    gap: var(--page-gap);
+  }
+  .product-overview > aside { padding: var(--panel-pad); }
+  .product-overview > div:nth-child(2) { padding-block: 0.75rem; }
+}
+@media (min-width: 100rem) {
+  .product-suggestions > section:only-child { grid-column: 1 / -1; }
+  .product-suggestions > section:only-child > .grid { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+  .product-page :is(section, article) { padding: var(--panel-pad); }
+  .product-page :is(section, article) p { max-width: 80ch; }
+}
+</style>

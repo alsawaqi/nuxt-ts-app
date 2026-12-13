@@ -412,7 +412,7 @@ onMounted(async () => {
     </div>
 
     <!-- Loading skeleton -->
-    <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div v-if="loading" class="grid grid-cols-1 md:grid-cols-2 min-[100rem]:grid-cols-3 min-[150rem]:grid-cols-4 gap-4">
       <div v-for="n in 4" :key="n" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="h-4 w-32 bg-slate-200 rounded mb-3"></div>
         <div class="h-3 w-full bg-slate-200 rounded mb-2"></div>
@@ -441,7 +441,7 @@ onMounted(async () => {
     </div>
 
     <!-- Grid -->
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 min-[100rem]:grid-cols-3 min-[150rem]:grid-cols-4 gap-4">
       <label
         v-for="addr in addresses"
         :key="addr.id"
