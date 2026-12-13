@@ -54,24 +54,39 @@ export const useCartStore = defineStore("cart", () => {
   const isAuthed = computed(() => !!userStore.user); // adjust if your store uses different field
 
   // ---------- Guest helpers ----------
-  const loadGuest = () => {
+  // Keep the current in-memory cart when private browsing denies storage.
+  const clearGuestStorage = () => {
     if (import.meta.env.SSR) return;
     try {
-      const stored = localStorage.getItem("guest_cart");
+      localStorage.removeItem("guest_cart");
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
+    }
+  };
+
+  const loadGuest = () => {
+    if (import.meta.env.SSR) return;
+    let stored: string | null;
+    try {
+      stored = localStorage.getItem("guest_cart");
+    } catch {
+      return;
+    }
+    try {
       cartItems.value = stored ? JSON.parse(stored) : [];
     } catch {
       cartItems.value = [];
-      localStorage.removeItem("guest_cart");
+      clearGuestStorage();
     }
   };
+
   const saveGuest = () => {
     if (import.meta.env.SSR) return;
-    localStorage.setItem("guest_cart", JSON.stringify(cartItems.value));
-  };
-
-  const clearGuestStorage = () => {
-    if (import.meta.env.SSR) return;
-    localStorage.removeItem("guest_cart");
+    try {
+      localStorage.setItem("guest_cart", JSON.stringify(cartItems.value));
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
+    }
   };
 
   const totalItems = computed(() =>

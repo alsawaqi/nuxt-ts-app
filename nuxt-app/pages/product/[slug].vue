@@ -318,12 +318,18 @@ const normalizedIsActive = computed(() =>
 
 const setLocalFav = (on: boolean) => {
   if (!product.value) return
-  localStorage.setItem(`fav:${product.value.id}`, on ? '1' : '0')
+  try {
+    localStorage.setItem(`fav:${product.value.id}`, on ? '1' : '0')
+  } catch { /* A saved favorite still succeeds when storage is disabled. */ }
 }
 
 const loadLocalFav = () => {
   if (!product.value) return
-  isFavorited.value = localStorage.getItem(`fav:${product.value.id}`) === '1'
+  try {
+    isFavorited.value = localStorage.getItem(`fav:${product.value.id}`) === '1'
+  } catch {
+    isFavorited.value = false
+  }
 }
 
 const toggleFavorite = async () => {
@@ -465,9 +471,13 @@ const rememberRecentlyViewedProduct = () => {
     image: product.value.images?.[0]?.Image_Path,
     price: productFinalPrice.value,
   }
-  const next = updateRecentlyViewed(readRecentlyViewed(window.localStorage), current, 8)
-  writeRecentlyViewed(window.localStorage, next)
-  loadRecentlyViewedProducts()
+  try {
+    const next = updateRecentlyViewed(readRecentlyViewed(window.localStorage), current, 8)
+    writeRecentlyViewed(window.localStorage, next)
+    loadRecentlyViewedProducts()
+  } catch {
+    recentlyViewedProducts.value = []
+  }
 }
 
 
@@ -619,7 +629,10 @@ const reportQuestion = async (question: ProductQuestion) => {
   questions.value = questions.value.filter(item => item.id !== question.id)
 }
 
+// A return to the same slug is a new visit. Switching seller offers is not.
+let productVisit = 0
 const resetProductPage = () => {
+  productVisit++
   product.value = null
   sellerOffers.value = []
   isFavorited.value = false
@@ -640,16 +653,16 @@ if (!initialPage.value) throw createError({ statusCode: 503, statusMessage: 'Pro
 applyProductPage(initialPage.value)
 
 async function loadClientDetails() {
-  const current = slug.value
-  loadLocalFav()
+  const visit = productVisit
   const item = product.value
   if (item && relatedProducts.value === null) {
     void fetchRelatedProducts(item).then(items => {
-      if (slug.value === current && product.value?.id === item.id) relatedProducts.value = items
+      if (visit === productVisit && product.value?.id === item.id) relatedProducts.value = items
     })
   }
+  loadLocalFav()
   await Promise.all([getProductFeatures(), fetchProductEngagement()])
-  if (slug.value === current) rememberRecentlyViewedProduct()
+  if (visit === productVisit) rememberRecentlyViewedProduct()
 }
 
 onMounted(loadClientDetails)

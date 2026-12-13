@@ -103,3 +103,31 @@ test('the latest seller response initializes a newly selected product exactly on
   assert.equal(product.value, 'B3')
   assert.deepEqual(loaded, ['B1'])
 })
+
+test('suggestions survive denied storage and ignore a late result from a previous visit', async () => {
+  const source = readFileSync(new URL('../pages/product/[slug].vue', import.meta.url), 'utf8')
+  const part = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)))
+  const code = ts.transpileModule([
+    part('const loadLocalFav =', 'const toggleFavorite ='),
+    part('async function loadClientDetails()', 'onMounted(loadClientDetails)'),
+    'loadClientDetails',
+  ].join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+  const pending = []
+  const state = {
+    productVisit: 0, product: vue.ref({ id: 1 }), relatedProducts: vue.ref(null),
+    isFavorited: vue.ref(true),
+    localStorage: { getItem() { throw new Error('Storage denied') } },
+    fetchRelatedProducts: () => new Promise(resolve => pending.push(resolve)),
+    getProductFeatures() {}, fetchProductEngagement() {}, rememberRecentlyViewedProduct() {},
+  }
+  const load = runInNewContext(code, state)
+  await load()
+  assert.equal(state.isFavorited.value, false)
+  state.productVisit += 2
+  await load()
+  pending[1](['current'])
+  await vue.nextTick()
+  pending[0](['old'])
+  await vue.nextTick()
+  assert.equal(state.relatedProducts.value[0], 'current')
+})

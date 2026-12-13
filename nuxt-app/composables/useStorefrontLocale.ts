@@ -47,10 +47,6 @@ export const useStorefrontLocale = () => {
     locale.value = normalized
     cookie.value = normalized
 
-    if (import.meta.client) {
-      window.localStorage.setItem(storageKey, normalized)
-    }
-
     if (isLocalizedPublicPath(route.path)) {
       const nextPath = localizedPath(route.path, normalized)
       if (nextPath !== route.path) {
@@ -81,7 +77,12 @@ export const useStorefrontLocale = () => {
   onMounted(() => {
     if (isLocalizedPublicPath(route.path)) return
 
-    const stored = window.localStorage.getItem(storageKey)
+    let stored: string | null
+    try {
+      stored = window.localStorage.getItem(storageKey)
+    } catch {
+      return
+    }
     if (stored && normalizeLocale(stored) !== locale.value) {
       setLocale(stored)
     }
@@ -103,7 +104,12 @@ export const useStorefrontLocale = () => {
 
     if (!import.meta.client) return
 
-    window.localStorage.setItem(storageKey, normalized)
+    // The URL and locale cookie still work when storage is blocked.
+    try {
+      if (window.localStorage.getItem(storageKey) !== normalized) {
+        window.localStorage.setItem(storageKey, normalized)
+      }
+    } catch { /* Keep the current language in memory. */ }
     document.documentElement.lang = normalized
     document.documentElement.dir = directionFor(normalized)
     document.body.classList.toggle('locale-ar', normalized === 'ar')
