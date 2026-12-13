@@ -526,11 +526,11 @@ const crumbs = computed(() => {
           <div class="directory-image">
             <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
               :sizes="viewMode === 'grid' ? '50vw sm:33vw md:25vw lg:240px xl:300px' : '72px'"
-              :width="400" :height="400" class="size-full object-cover" />
+              :width="400" :height="400" class="size-full" />
           </div>
           <div class="directory-caption">
             <span>{{ getItemName(item) }}</span>
-            <ChevronRightIcon class="size-[1.1em] shrink-0 text-[#225cc1] rtl:rotate-180" aria-hidden="true" />
+            <ChevronRightIcon v-if="viewMode === 'list'" class="size-[1.1em] shrink-0 text-[#225cc1] rtl:rotate-180" aria-hidden="true" />
           </div>
         </NuxtLink>
       </div>
@@ -602,19 +602,23 @@ const crumbs = computed(() => {
   transition: border-color .18s, box-shadow .18s;
 }
 .directory-grid .directory-item { flex-direction: column; }
-.directory-image { width: 100%; aspect-ratio: 1.76; overflow: hidden; background: #edf1f7; }
+.directory-grid .directory-image { flex: none; min-width: 0; margin: 0.75rem 0.75rem 0; aspect-ratio: 4 / 3; }
+.directory-grid .directory-caption { align-items: flex-start; justify-content: center; text-align: center; }
+.directory-image { overflow: hidden; }
 .directory-image :deep(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.directory-image :deep(img[src*="placeholder"]) { object-fit: contain; padding: 8%; }
+.directory-grid .directory-image :deep(img),
+.directory-image :deep(img[src*="placeholder"]) { object-fit: contain; }
+.directory-image :deep(img[src*="placeholder"]) { padding: 8%; }
 .directory-caption { flex: 1; justify-content: space-between; gap: 0.3em; padding: 0.8em; min-height: 4.2em; }
 .directory-caption span { overflow-wrap: anywhere; }
 .directory-caption svg { stroke-width: 2.25; }
 .directory-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); gap: 0.75rem; }
 .directory-list .directory-item { align-items: center; padding-inline-start: 0.5rem; padding-block: 0.45rem; }
-.directory-list .directory-image { flex: none; width: 4rem; height: 4rem; border-radius: 0.4rem; }
+.directory-list .directory-image { background: #edf1f7; flex: none; width: 4rem; height: 4rem; border-radius: 0.4rem; }
 .directory-item:hover, .directory-item:focus-visible { color: #194fae; border-color: #7da8e3; box-shadow: 0 5px 16px #103e7712; }
 @media (prefers-reduced-motion: no-preference) {
-  .directory-image :deep(img) { transition: transform 0.24s ease-out; }
-  .directory-item:hover .directory-image :deep(img) { transform: scale(1.035); }
+  .directory-list .directory-image :deep(img) { transition: transform 0.24s ease-out; }
+  .directory-list .directory-item:hover .directory-image :deep(img) { transform: scale(1.035); }
 }
 @media (max-width: 49.99rem) {
   .directory-title { width: 100%; }
@@ -626,10 +630,8 @@ const crumbs = computed(() => {
 @media (max-width: 39.99rem) {
   .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
   .directory-title h1 { font-size: 1.35rem; }
-  .directory-image { aspect-ratio: 1.45; }
   .directory-item { font-size: 0.875rem; border-radius: 0.625rem; }
   .directory-caption { padding: 0.7rem; gap: 0.2rem; }
-  .directory-grid .directory-caption svg { display: none; }
   .directory-filter { padding-inline-start: 0.625rem; gap: 0.375rem; }
   .directory-trail { gap: 0.375rem; font-size: 0.875rem; }
 }

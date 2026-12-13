@@ -91,3 +91,10 @@ test('home category grids and lists pass missing paths through the image fallbac
   assert.ok(home.includes('v-for="(item, index) in categoryItems"'))
   assert.ok(home.includes('imageSrc(brand.Brands_Image_Path)'))
 })
+
+test('category grids show whole images and align the first line of every label', async () => {
+  const home = await source('pages/index.vue')
+  assert.match(home, /\.directory-grid \.directory-image :deep\(img\)[^{]*\{[^}]*object-fit: contain/)
+  assert.match(home, /\.directory-grid \.directory-caption \{[^}]*align-items: flex-start;[^}]*text-align: center/)
+  assert.ok(home.includes(`<ChevronRightIcon v-if="viewMode === 'list'"`))
+})
