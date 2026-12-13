@@ -7,6 +7,7 @@ import { ref, watch, onMounted, computed } from 'vue'
 import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
 import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { directoryCache, isFreshDirectory, subcategories, subSubcategories } from '~/utils/directoryCache.js'
+import { canWarmBranches, observeMobileBranches } from '~/utils/mobileBranches.js'
 import HomeSlider from '~/components/HomeSlider.vue'
 
 const route = useRoute()
@@ -178,10 +179,10 @@ function cancelIntent() {
   intentTimer = undefined
 }
 
-function prepareBranch(item: any) {
+function prepareBranch(item: any, delay = 120) {
   cancelIntent()
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
-  if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+  if (!canWarmBranches(connection)) return
   const id = categoryId(String(item.id))
   if (!id) return
   const level = activePieLevel.value
@@ -189,9 +190,9 @@ function prepareBranch(item: any) {
   intentTimer = setTimeout(() => {
     const task = level === 'department' ? subcategories($axios, id)
       : level === 'subDepartment' ? subSubcategories($axios, id)
-      : preloadRouteComponents(itemLocation(item).path)
+      : preloadRouteComponents(itemLocation(item).path, router)
     void task.catch(() => { /* Normal navigation will retry. */ })
-  }, 120)
+  }, delay)
 }
 
 let requestVersion = 0
@@ -277,6 +278,16 @@ const categoryItems = computed(() => {
   return levelItems.value.filter(item => getItemName(item).toLowerCase().includes(query))
 })
 watch(nameFilter, () => { hovered.value = null })
+
+const branchGrid = ref<HTMLElement>()
+const warmed = new Set<number>()
+watch(levelPath, () => warmed.clear())
+watch([branchGrid, categoryItems, activePieLevel], ([grid, , level], _, onCleanup) => {
+  if (!grid || level === 'subSubDepartment') return
+  const load = level === 'department' ? subcategories : subSubcategories
+  const stop = observeMobileBranches(grid, warmed, (id: number) => load($axios, id))
+  if (stop) onCleanup(stop)
+}, { flush: 'post' })
 
 function clearFilter() {
   nameFilter.value = ''
@@ -573,13 +584,15 @@ const crumbs = computed(() => {
       </div>
 
 
-      <div v-else :class="viewMode === 'grid' ? 'directory-grid' : 'directory-list'">
+      <div v-else ref="branchGrid" :class="viewMode === 'grid' ? 'directory-grid' : 'directory-list'">
         <NuxtLink v-for="(item, index) in categoryItems" :key="item.id" :to="itemLocation(item)"
-          class="directory-item" :prefetch="false"
+          class="directory-item" :prefetch="false" :data-branch-id="item.id"
+          @pointerdown="$event.pointerType === 'touch' && prepareBranch(item, 55)" @pointercancel="cancelIntent"
           @mouseenter="prepareBranch(item)" @mouseleave="cancelIntent"
           @focus="prepareBranch(item)" @blur="cancelIntent">
           <div class="directory-image">
             <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
+              :fetchpriority="!atTop && index < 2 ? 'high' : 'auto'"
               :sizes="viewMode === 'grid' ? '50vw sm:33vw md:25vw lg:240px xl:300px' : '72px'"
               :width="400" :height="400" class="size-full" />
           </div>
