@@ -131,7 +131,7 @@ test('catalogue refinements and product identification survive layout changes', 
   const listing = await source('pages/departments/[slug].vue')
   assert.match(listing, /:src="cartPhotoSource\(row, config.public.uploadsUrl\)"/)
   assert.match(listing, /aria-controls="product-filters"/)
-  assert.match(listing, /listing.selectedCount', \{ count: refinementCount \}/)
+  assert.match(listing, /listing.selectedCount', \{ count: refinementCount.value \}/)
   const product = await source('pages/product/[slug].vue')
   assert.match(product, /<bdi dir="ltr">{{ product.Product_Sku \|\| product.Product_Code }}<\/bdi>/)
   assert.match(product, /<dl v-if="normalizedIsActive.length"/)
@@ -147,4 +147,11 @@ test('all seven account sections keep a single heading with desktop and mobile n
     assert.equal(panel.match(/class="account-heading/g)?.length, 1, tab)
     assert.ok(page.includes('<Account' + tab))
   }
+})
+
+test('ticket column labels inherit the contrast of the shared account table header', async () => {
+  const tickets = await source('components/account/AccountTickets.vue')
+  const header = tickets.match(/<thead\b[^>]*>([\s\S]+?)<\/thead>/)
+  assert.ok(header)
+  assert.doesNotMatch(header[1], /text-slate-\d+/)
 })

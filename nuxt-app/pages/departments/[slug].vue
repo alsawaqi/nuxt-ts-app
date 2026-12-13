@@ -190,6 +190,11 @@ const slugId = ref<number | null>(null);
 const priceMin = ref(0)
 const priceMax = ref(0)
 const priceFilterActive = ref(false)
+const filterToggleLabel = computed(() => {
+  const action = showFilters.value ? t('listing.closeFilters') : t('listing.openFilters')
+  if (!refinementCount.value) return action
+  return action + ', ' + t('listing.selectedCount', { count: refinementCount.value })
+})
 const syncingPrice = ref(false)
 const priceBounds = ref({ min: 0, max: 0 })
 const searchTerm = ref('')
@@ -541,7 +546,7 @@ onBeforeUnmount(() => {
       <div class="product-refine min-w-0 scroll-mt-36 lg:sticky" @keydown.esc="closeFilters">
         <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
           class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
-          :aria-label="[showFilters ? t('listing.closeFilters') : t('listing.openFilters'), refinementCount ? t('listing.selectedCount', { count: refinementCount }) : ''].join(' ').trim()"
+          :aria-label="filterToggleLabel"
           :aria-expanded="showFilters" aria-controls="product-filters">
           <span class="flex items-center gap-2">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5">
@@ -552,9 +557,13 @@ onBeforeUnmount(() => {
           </span>
           <span>{{ showFilters ? t('common.close') : '+' }}</span>
         </button>
+        <button v-if="showFilters" type="button" class="mobile-filter-reset px-4 text-sm font-medium lg:hidden"
+          @click="clearAllFilters">
+          {{ t('common.clearAll') }}
+        </button>
         <aside id="product-filters" :aria-label="t('listing.filters')" :class="{ hidden: !showFilters }"
           class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:flex lg:flex-col">
-          <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
+          <div class="hidden shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 lg:flex">
             <h2 class="flex items-center gap-2 font-bold">
               <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <path d="M2 6h4m4 0h12M2 12h12m4 0h4M2 18h7m4 0h9"/>

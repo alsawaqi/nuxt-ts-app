@@ -281,7 +281,7 @@ onMounted(loadTickets)
       <div class="overflow-x-auto">
         <table class="account-records min-w-full text-sm">
           <thead class="bg-slate-50">
-            <tr class="text-slate-600">
+            <tr>
               <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.ref') }}</th>
               <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.subject') }}</th>
               <th scope="col" class="px-4 py-3 text-start font-semibold">{{ tr('tickets.type') }}</th>
