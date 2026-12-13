@@ -126,3 +126,25 @@ test('access pages share a form-first layout and localized store navigation', as
   assert.match(panel, /<main class="store-frame[^>]+>[\s\S]*<slot \/>[\s\S]*<aside/)
   assert.ok(panel.includes("localePath('/contact')"))
 })
+
+test('catalogue refinements and product identification survive layout changes', async () => {
+  const listing = await source('pages/departments/[slug].vue')
+  assert.match(listing, /:src="cartPhotoSource\(row, config.public.uploadsUrl\)"/)
+  assert.match(listing, /aria-controls="product-filters"/)
+  assert.match(listing, /listing.selectedCount', \{ count: refinementCount \}/)
+  const product = await source('pages/product/[slug].vue')
+  assert.match(product, /<bdi dir="ltr">{{ product.Product_Sku \|\| product.Product_Code }}<\/bdi>/)
+  assert.match(product, /<dl v-if="normalizedIsActive.length"/)
+  assert.match(product, /v-if="features\?\.length" class="part-specs/)
+})
+
+test('all seven account sections keep a single heading with desktop and mobile navigation', async () => {
+  const page = await source('pages/account/index.vue')
+  assert.match(page, /<select v-model="activeTab"/)
+  assert.match(page, /:aria-current="activeTab === item.key/)
+  for (const tab of ['Orders', 'Profile', 'Loyalty', 'Addresses', 'Favorites', 'Notifications', 'Tickets']) {
+    const panel = await source('components/account/Account' + tab + '.vue')
+    assert.equal(panel.match(/class="account-heading/g)?.length, 1, tab)
+    assert.ok(page.includes('<Account' + tab))
+  }
+})

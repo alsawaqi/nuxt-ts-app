@@ -395,7 +395,7 @@ onMounted(async () => {
 <template>
   <section class="space-y-4">
     <!-- Toolbar -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="account-heading flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">{{ t('addresses.title') }}</h2>
         <p class="text-xs text-slate-500">{{ t('addresses.subtitle') }}</p>
@@ -445,7 +445,7 @@ onMounted(async () => {
       <label
         v-for="addr in addresses"
         :key="addr.id"
-        class="group relative block cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md hover:border-cyan-300 transition"
+        class="address-card group relative block cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md hover:border-cyan-300 transition"
       >
         <!-- Selected ring -->
         <span

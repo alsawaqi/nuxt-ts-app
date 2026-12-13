@@ -238,7 +238,7 @@ onMounted(async () => {
 <template>
   <section class="space-y-4">
     <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="account-heading flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-xl font-semibold text-slate-900">{{ t('profile.title') }}</h2>
       <div class="text-xs text-slate-500">{{ t('profile.subtitle') }}</div>
     </div>
@@ -438,7 +438,7 @@ onMounted(async () => {
       </div>
 
       <!-- Preferences -->
-      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50/60">
+      <div class="preferences-heading px-4 py-3 border-t border-slate-200 bg-slate-50/60">
         <div class="text-sm font-medium text-slate-700">{{ t('profile.preferences') }}</div>
       </div>
 

@@ -74,11 +74,13 @@ const fmtMoney = (value: number | string | null | undefined) => {
 </script>
 
 <template>
-  <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
+  <section class="space-y-4">
     <!-- Header -->
-    <div class="mb-5 space-y-4">
+    <div class="account-heading">
       <h2 class="text-lg font-semibold text-slate-900">{{ t('loyalty.title') }}</h2>
 
+    </div>
+    <div class="loyalty-totals">
       <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div class="flex flex-row-reverse items-center justify-between gap-2 rounded-lg sm:flex-col sm:items-start bg-emerald-50 text-emerald-700 p-3 ring-1 ring-emerald-200">
           <span class="text-lg font-semibold">{{ totalPointsComputed }}</span>

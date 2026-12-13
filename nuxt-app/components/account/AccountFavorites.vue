@@ -32,8 +32,6 @@ const fetchFavorites = async () => {
   try {
     const { data } = await $axios.get('/api/favorites', { withCredentials: true })
     favorites.value = Array.isArray(data) ? normalizeRows(data) : []
-     
-     console.log(data);
 
   } catch (e) {
     console.error('Failed to load favorites', e)
@@ -79,8 +77,8 @@ onMounted(fetchFavorites)
 </script>
 
 <template>
-  <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+  <section class="space-y-4">
+    <div class="account-heading flex flex-wrap items-center justify-between gap-2 mb-5">
       <h2 class="text-lg font-semibold text-slate-900">{{ t('account.favorites') }}</h2>
       <span class="text-xs text-slate-500">{{ t(favorites.length === 1 ? 'common.item' : 'common.items', { count: favorites.length }) }}</span>
     </div>
@@ -106,7 +104,7 @@ onMounted(fetchFavorites)
       <div
         v-for="p in favorites"
         :key="p.id"
-        class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-blue-300"
+        class="saved-part group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-blue-300"
       >
         <NuxtLink :to="localePath('/product/' + p.Slug)" class="block">
           <div class="aspect-[4/3] bg-slate-50 grid place-items-center">

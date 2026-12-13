@@ -309,7 +309,7 @@ onMounted(async (): Promise<void> => {
 
 <template>
   <div class="account-page store-frame store-page">
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 sm:mb-7">
+    <div class="member-banner mb-5 flex flex-wrap items-center justify-between gap-4">
       <div class="flex min-w-0 items-center gap-3 sm:gap-4">
         <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-100 font-bold text-[#2f5fb6] sm:size-16 sm:text-xl">
           <img v-if="profileImageUrl" :src="profileImageUrl" alt="" class="size-full object-cover" />
@@ -332,14 +332,15 @@ onMounted(async (): Promise<void> => {
     </div>
 
     <div class="account-layout grid grid-cols-1 items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-7">
-      <nav :aria-label="t('nav.account')" class="lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white lg:p-2">
+      <nav :aria-label="t('nav.account')" class="lg:sticky lg:top-32 lg:max-h-[calc(100dvh-9rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-slate-200 lg:bg-white">
         <select v-model="activeTab" :aria-label="t('nav.account')"
           class="min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-[#2f5fb6] lg:hidden">
           <option v-for="item in sections" :key="item.key" :value="item.key">
             {{ t(item.title) }}{{ item.key === 'notifications' && notificationUnreadCount > 0 ? ' (' + notificationUnreadCount + ')' : '' }}
           </option>
         </select>
-        <div class="hidden space-y-1 lg:block">
+        <div class="account-menu hidden lg:block">
+          <div class="account-label">{{ t('nav.account') }}</div>
           <button v-for="item in sections" :key="item.key" type="button"
             :aria-current="activeTab === item.key ? 'page' : undefined"
             class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm font-semibold transition-colors"
@@ -353,7 +354,7 @@ onMounted(async (): Promise<void> => {
           </button>
         </div>
       </nav>
-      <main class="min-w-0 space-y-4">
+      <main class="account-work min-w-0 space-y-4" :data-section="activeTab">
       <AccountOrders
   v-if="activeTab === 'orders'"
   :orders="orders"

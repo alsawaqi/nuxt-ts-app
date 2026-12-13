@@ -86,7 +86,7 @@ onMounted(loadNotifications)
 
 <template>
   <section class="space-y-4">
-    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+    <div class="account-heading flex flex-wrap flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">{{ t('account.notifications') }}</h2>
         <p class="text-xs text-slate-500">{{ t('notifications.subtitle') }}</p>
@@ -127,8 +127,8 @@ onMounted(loadNotifications)
           v-for="notification in notifications"
           :key="notification.id"
           type="button"
-          class="grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-start transition last:border-b-0 hover:bg-slate-50"
-          :class="notification.read_at ? 'bg-white' : 'bg-blue-50/60'"
+          class="notice-row grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-start transition last:border-b-0 hover:bg-slate-50"
+          :class="notification.read_at ? 'bg-white' : 'notice-unread bg-blue-50/60'"
           @click="markRead(notification)"
         >
           <div class="flex flex-wrap items-center gap-2">

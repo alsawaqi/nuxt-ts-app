@@ -1,0 +1,246 @@
+/* Product identification and ordering */
+.isc-shop .product-stage {
+  position: relative;
+  background: white;
+}
+.isc-shop .product-stage::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  pointer-events: none;
+  --mark: linear-gradient(#6681a4 0 0);
+  background:
+    var(--mark) left top, var(--mark) right top, var(--mark) left bottom, var(--mark) right bottom,
+    var(--mark) left top, var(--mark) right top, var(--mark) left bottom, var(--mark) right bottom;
+  background-size: 14px 2px,14px 2px,14px 2px,14px 2px,2px 14px,2px 14px,2px 14px,2px 14px;
+  background-repeat: no-repeat;
+}
+.isc-shop .part-info {
+  overflow-wrap: anywhere;
+  color: var(--isc-ink);
+}
+.isc-shop .part-reference {
+  padding-block-end: .8rem;
+  border-block-end: 1px solid var(--isc-edge);
+  column-gap: 1rem;
+}
+.isc-shop .part-reference > span:first-child {
+  background: var(--isc-ink);
+  color: white;
+  border-radius: 0;
+  clip-path: var(--isc-cut);
+  padding: .4rem 1.15rem .4rem .8rem;
+}
+.isc-shop .part-reference bdi {
+  font: 700 .89rem/1.4 ui-monospace,monospace;
+  color: var(--isc-ink);
+  margin-inline-start: .25rem;
+}
+.isc-shop .part-properties {
+  border-block: 1px solid var(--isc-edge);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.isc-shop .part-properties > div {
+  display: grid;
+  grid-template-columns: 44% 1fr;
+  background: white;
+  align-items: stretch;
+}
+.isc-shop .part-properties > div + div { border-block-start: 1px solid #d6e0ea; }
+.isc-shop .part-properties :is(dt,dd) { padding: .65rem .8rem; }
+.isc-shop .part-properties dt { background: var(--isc-steel); }
+.isc-shop .part-properties dd { font-weight: 650; }
+.isc-shop .part-price, .isc-shop .member-banner {
+  background:
+    repeating-linear-gradient(115deg,transparent 0 12px,#ffffff08 12px 13px),
+    linear-gradient(110deg,var(--isc-ink) 35%,#154278);
+  padding: 1rem;
+  color: white;
+}
+.isc-shop .part-price {
+  border-inline-start: 4px solid #649dff;
+  clip-path: var(--isc-cut);
+  overflow-wrap: anywhere;
+}
+.isc-shop .part-price > div:nth-child(2) { color: white; font-size: clamp(1.65rem,2.1vw,2.3rem); line-height: 1.2; }
+.isc-shop .part-price .text-slate-500 { color: #dfebff; }
+.isc-shop .part-stepper :is(button,input) { border-radius: 0; font-size: 1.12rem; font-weight: 700; }
+.isc-shop .part-stepper button { background: var(--isc-steel); color: var(--isc-ink); }
+.isc-shop .part-stepper button:hover { background: var(--isc-ink); color: white; }
+.isc-shop .part-stepper #product-quantity { background: white; opacity: 1; color: var(--isc-ink); border-inline: 0; }
+.isc-shop .part-sections h2 {
+  color: var(--isc-ink);
+  border-inline-start: 4px solid var(--isc-blue);
+  padding-inline-start: .65rem;
+}
+.isc-shop .part-specs > div > div { overflow-wrap: anywhere; }
+.isc-shop .part-specs > div > div:has(> div) { padding-inline: .75rem; background: #f4f7fa; }
+.isc-shop .part-specs > div > div > div:last-child { font-weight: 600; color: var(--isc-ink); }
+
+/* Catalogue refinements */
+.isc-shop .listing-page #product-filters > div:first-child,
+.isc-shop .listing-page .product-refine > button {
+  color: white;
+  background: var(--isc-ink);
+  border-radius: 0;
+}
+.isc-shop .listing-page #product-filters > div:first-child button { color: #d4e6ff; }
+.isc-shop .refinement-count {
+  font: 700 .8rem/1.7 ui-monospace,monospace;
+  min-width: 1.4rem;
+  text-align: center;
+  color: var(--isc-ink);
+  background: white;
+}
+.isc-shop .price-scale { background: #f2f6fa; }
+.isc-shop .price-scale p { font-variant-numeric: tabular-nums; color: #324963; }
+.isc-shop .price-scale .relative:has(input[type=range]) {
+  background: var(--isc-ticks) center bottom / 100% 5px no-repeat;
+  color: #829bb7;
+}
+.isc-shop .filter-choice {
+  padding-inline: .55rem;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid transparent;
+}
+.isc-shop .filter-choice:hover { background: var(--isc-steel); }
+.isc-shop .filter-choice:has(:checked) {
+  background: #e6efff;
+  border-color: var(--isc-blue);
+  color: #163f81;
+  font-weight: 600;
+}
+.isc-shop .results-controls > div:last-child {
+  border-block-start: 1px solid #c8d4e3;
+  padding-block-start: .75rem;
+}
+.isc-shop .results-controls [role=status] { font-weight: 600; color: var(--isc-ink); }
+.isc-shop .product-tiles article[role=link] { cursor: pointer; }
+.isc-shop .product-tiles article[role=link]:is(:focus-visible,:hover),
+.isc-shop .account-work :is(.saved-part,.address-card):is(:hover,:focus-within) {
+  border-color: var(--isc-blue);
+  box-shadow: inset 0 -3px var(--isc-blue);
+}
+.isc-shop .tile-details {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  border-block-start: 1px solid #d5dfec;
+}
+.isc-shop .tile-details h2 { flex: 1; }
+.isc-shop .tile-details p { color: var(--isc-blue); font-weight: 700; }
+.isc-shop .listing-page table thead { background: var(--isc-ink); color: white; }
+
+/* Customer identity and navigation */
+.isc-shop .member-banner {
+  padding: clamp(1rem,1.55vw,2rem);
+  border-inline-start: 5px solid var(--isc-blue);
+  position: relative;
+}
+.isc-shop .member-banner::after, .isc-shop .account-label::after {
+  content: "";
+  background: var(--isc-ticks);
+  opacity: .38;
+  height: 6px;
+}
+.isc-shop .member-banner::after { position: absolute; inset-inline: 0; bottom: 0; }
+.isc-shop .member-banner h1 { color: white; overflow-wrap: anywhere; }
+.isc-shop .member-banner h1::before { display: none; }
+.isc-shop .member-banner .text-slate-600 { color: #dae7f8; }
+.isc-shop .member-banner button { border-radius: 2px; color: var(--isc-ink); }
+.isc-shop .account-label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: var(--isc-ink);
+  color: white;
+  padding: .95rem;
+  font-weight: bold;
+}
+.isc-shop .account-label::after { flex: 1; }
+.isc-shop .account-menu button {
+  border-radius: 0;
+  border-block-end: 1px solid #dce5ee;
+  border-inline-start: 4px solid transparent;
+  min-height: 3.25rem;
+}
+.isc-shop .account-menu button[aria-current] {
+  background: #e5efff;
+  border-inline-start-color: var(--isc-blue);
+  color: #133f87;
+}
+.isc-shop .account-menu button:focus-visible { outline: 2px solid var(--isc-blue); outline-offset: -3px; }
+.isc-shop .account-work { overflow-wrap: anywhere; }
+.isc-shop .account-heading {
+  padding: .85rem 1rem;
+  border: 1px solid var(--isc-edge);
+  border-inline-start: 4px solid var(--isc-blue);
+  background: white;
+  color: var(--isc-ink);
+}
+.isc-shop .account-heading .text-slate-500 { color: #4b6078; font-size: .875rem; }
+.isc-shop .account-work .notice-unread { border-inline-start: 4px solid var(--isc-blue); }
+.isc-shop .account-work .notice-row:focus-visible { outline: 2px solid var(--isc-blue); outline-offset: -3px; }
+.isc-shop .account-work .profile-editor > div:first-child,
+.isc-shop .account-work .ticket-create > div:first-child,
+.isc-shop .account-work .ticket-list > div:first-child {
+  background: var(--isc-steel);
+  color: var(--isc-ink);
+}
+.isc-shop .account-work .loyalty-totals > div > div {
+  border-radius: 2px;
+  border-inline-start: 4px solid currentColor;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.isc-shop .account-work .account-records { font-variant-numeric: tabular-nums; }
+.isc-shop .account-work .account-records thead { background: var(--isc-ink); color: white; }
+.isc-shop .account-work .account-records tbody tr:focus-within { background: #eef5ff; }
+.isc-shop .account-work :is(.address-card,.saved-part) { border-block-start: 3px solid #758ca7; }
+.isc-shop .account-work [role=dialog] { border-radius: 2px; border-block-start: 4px solid var(--isc-blue); }
+.isc-shop .account-work button:not(.rounded-full),
+.isc-shop .account-work dialog,
+.isc-shop .account-layout nav,
+.isc-shop .part-info + aside button:not(.rounded-full) { border-radius: 2px; }
+.isc-shop .profile-editor :is(.security-heading,.preferences-heading) { background: var(--isc-steel); }
+.isc-shop .account-work label.block:dir(ltr),
+.isc-shop .account-work .ticket-create > div:first-child:dir(ltr),
+.isc-shop .profile-editor > div:is(:first-child,.security-heading,.preferences-heading):dir(ltr) {
+  font: 700 1rem/1.35 var(--isc-face);
+  color: var(--isc-ink);
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.isc-shop .access-catalogue > a:first-child,
+.isc-shop .support-links a,
+.isc-shop .contact-layout a.rounded-xl { border-radius: 2px; }
+.isc-shop :is(.auth-panel,.contact-layout,.support-sections) h2 {
+  color: var(--isc-ink);
+  border-inline-start: 4px solid var(--isc-blue);
+  padding-inline-start: .65rem;
+}
+.isc-shop .store-page :is(.account-work,.product-refine) button:focus-visible {
+  outline: 2px solid var(--isc-blue);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px white;
+}
+.isc-shop .account-label:dir(ltr),
+.isc-shop .account-work h3:dir(ltr),
+.isc-shop .part-sections h2:dir(ltr),
+.isc-shop .price-scale h3:dir(ltr),
+.isc-shop .part-price > div:first-child:dir(ltr) {
+  font: 700 1.1rem/1.2 var(--isc-face);
+  letter-spacing: .025em;
+  text-transform: uppercase;
+}
+.isc-shop .part-sections h2:dir(ltr) { font-size: clamp(1.3rem,1.5vw,1.8rem); }
+@media (max-width: 63.99rem) {
+  .isc-shop .account-layout { gap: .8rem; }
+  .isc-shop .account-layout nav select { border-inline-start: 4px solid var(--isc-blue); }
+}
+@media (max-width: 39.99rem) {
+  .isc-shop .member-banner > div:last-child { width: 100%; justify-content: space-between; }
+  .isc-shop .account-heading { padding: .75rem; }
+  .isc-shop .part-reference { column-gap: .6rem; }
+}

@@ -150,7 +150,7 @@ onMounted(loadTickets)
 <template>
   <section class="ticket-board space-y-5">
     <!-- Header / toolbar -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div class="account-heading flex flex-wrap flex-col md:flex-row md:items-center md:justify-between gap-3">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">{{ tr('tickets.title') }}</h2>
         <p class="text-xs text-slate-500">{{ tr('tickets.subtitle') }}</p>

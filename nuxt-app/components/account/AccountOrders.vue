@@ -297,7 +297,7 @@ const deliveryLabel = (type?: string | null) => ({
 
 <template>
   <div class="space-y-4">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div class="account-heading flex flex-wrap flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 class="text-xl font-semibold text-slate-900">
           {{ showDetails ? t('orders.detailsTitle') : t('orders.title') }}
@@ -364,8 +364,8 @@ const deliveryLabel = (type?: string | null) => ({
               <div class="mt-1 text-sm font-bold text-slate-900">{{ deliveryLabel(deliveryType) }}</div>
               <div class="mt-1 text-xs text-slate-500">
                 {{ deliveryType === 'pickup'
-                  ? (detail.fulfillment.pickup?.location_name || t('orders.pickupLocation'))
-                  : (detail.fulfillment.shipping?.shipper_name || t('orders.shippingCarrier')) }}
+                  ? (detail.fulfillment?.pickup?.location_name || t('orders.pickupLocation'))
+                  : (detail.fulfillment?.shipping?.shipper_name || t('orders.shippingCarrier')) }}
               </div>
             </div>
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -534,21 +534,21 @@ const deliveryLabel = (type?: string | null) => ({
               <h3 class="text-sm font-semibold text-slate-900">{{ t('orders.deliveryDetails') }}</h3>
 
               <div v-if="deliveryType === 'pickup'" class="mt-3 text-sm text-slate-700">
-                <div class="font-semibold text-slate-900">{{ detail.fulfillment.pickup?.location_name || t('orders.pickupLocation') }}</div>
-                <div class="mt-1 text-xs text-slate-500">{{ detail.fulfillment.pickup?.location_code || t('orders.locationCodeMissing') }}</div>
+                <div class="font-semibold text-slate-900">{{ detail.fulfillment?.pickup?.location_name || t('orders.pickupLocation') }}</div>
+                <div class="mt-1 text-xs text-slate-500">{{ detail.fulfillment?.pickup?.location_code || t('orders.locationCodeMissing') }}</div>
               </div>
 
               <div v-else class="mt-3 space-y-3 text-sm">
                 <div>
-                  <div class="font-semibold text-slate-900">{{ detail.fulfillment.shipping?.shipper_name || t('orders.carrierMissing') }}</div>
+                  <div class="font-semibold text-slate-900">{{ detail.fulfillment?.shipping?.shipper_name || t('orders.carrierMissing') }}</div>
                   <div class="mt-1 text-xs text-slate-500">
-                    {{ t('orders.basis') }}: {{ detail.fulfillment.shipping?.basis || '-' }}
-                    <span v-if="detail.fulfillment.shipping?.weight_kg"> / {{ detail.fulfillment.shipping?.weight_kg }} kg</span>
-                    <span v-if="detail.fulfillment.shipping?.volume_cbm"> / {{ detail.fulfillment.shipping?.volume_cbm }} CBM</span>
+                    {{ t('orders.basis') }}: {{ detail.fulfillment?.shipping?.basis || '-' }}
+                    <span v-if="detail.fulfillment?.shipping?.weight_kg"> / {{ detail.fulfillment?.shipping?.weight_kg }} kg</span>
+                    <span v-if="detail.fulfillment?.shipping?.volume_cbm"> / {{ detail.fulfillment?.shipping?.volume_cbm }} CBM</span>
                   </div>
                 </div>
 
-                <div v-if="detail.fulfillment.shipping?.address" class="rounded-lg bg-slate-50 p-3 text-slate-700">
+                <div v-if="detail.fulfillment?.shipping?.address" class="rounded-lg bg-slate-50 p-3 text-slate-700">
                   <div class="font-semibold text-slate-900">{{ [detail.fulfillment.shipping.address.title || detail.fulfillment.shipping.address.designation, detail.fulfillment.shipping.address.contact_name].filter(Boolean).join(' ') || t('orders.shippingContact') }}</div>
                   <div class="mt-1">{{ [
                     detail.fulfillment.shipping.address.country,

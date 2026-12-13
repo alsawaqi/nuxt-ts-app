@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cartPhotoSource } from '~/utils/storefrontDelivery.js'
 import { isFreshDirectory, subcategories } from '~/utils/directoryCache.js'
 definePageMeta({
   layout: 'layouts',
@@ -181,6 +182,10 @@ const products = ref<Products[]>([])
 const view_option = ref<boolean>(false)
 // selected filters by description id -> array of value ids
 const selectedFilters = ref<Record<number, number[]>>({})
+const refinementCount = computed(() =>
+  Object.values(selectedFilters.value).reduce((sum, values) => sum + values.length, 0)
+  + Number(priceFilterActive.value)
+)
 const slugId = ref<number | null>(null);
 const priceMin = ref(0)
 const priceMax = ref(0)
@@ -536,20 +541,28 @@ onBeforeUnmount(() => {
       <div class="product-refine min-w-0 scroll-mt-36 lg:sticky" @keydown.esc="closeFilters">
         <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
           class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
-          :aria-label="showFilters ? t('listing.closeFilters') : t('listing.openFilters')"
+          :aria-label="[showFilters ? t('listing.closeFilters') : t('listing.openFilters'), refinementCount ? t('listing.selectedCount', { count: refinementCount }) : ''].join(' ').trim()"
           :aria-expanded="showFilters" aria-controls="product-filters">
           <span class="flex items-center gap-2">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v6l-4 2v-8z" />
             </svg>
             {{ t('listing.filters') }}
+            <span v-if="refinementCount" class="refinement-count">{{ refinementCount }}</span>
           </span>
           <span>{{ showFilters ? t('common.close') : '+' }}</span>
         </button>
         <aside id="product-filters" :aria-label="t('listing.filters')" :class="{ hidden: !showFilters }"
           class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:flex lg:flex-col">
           <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2">
-            <h2 class="font-bold">{{ t('listing.filters') }}</h2>
+            <h2 class="flex items-center gap-2 font-bold">
+              <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M2 6h4m4 0h12M2 12h12m4 0h4M2 18h7m4 0h9"/>
+                <circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/>
+              </svg>
+              {{ t('listing.filters') }}
+              <span v-if="refinementCount" class="refinement-count">{{ refinementCount }}</span>
+            </h2>
             <button type="button" @click="clearAllFilters" class="min-h-10 text-sm font-medium text-[#2f5fb6] hover:underline">
               {{ t('common.clearAll') }}
             </button>
@@ -561,7 +574,7 @@ onBeforeUnmount(() => {
             <div v-else-if="filtersError" role="alert" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {{ filtersError }}
             </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="price-scale rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div class="flex items-center justify-between gap-3">
                 <div>
                   <h3 class="text-sm font-semibold text-slate-900">{{ t('listing.priceRange') }}</h3>
@@ -678,7 +691,7 @@ onBeforeUnmount(() => {
                     class="px-1 pb-2">
                     <div class="space-y-1">
                       <label v-for="opt in category.values" :key="opt.id" :title="opt.value"
-                        class="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-[#2f5fb6]">
+                        class="filter-choice flex min-h-10 cursor-pointer items-center gap-2 text-sm text-slate-700">
                         <input type="checkbox"
                           class="size-4 shrink-0 rounded-sm border-slate-300 accent-[#2f5fb6] focus:ring-2 focus:ring-teal-400"
                           :value="opt.id" v-model="selectedFilters[category.id]" />
@@ -694,7 +707,7 @@ onBeforeUnmount(() => {
         </aside>
       </div>
       <div class="min-w-0 space-y-4">
-        <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+        <div class="results-controls rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
           <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_180px_auto_auto]">
             <label class="col-span-2 min-w-0 sm:col-span-1">
               <span class="text-xs font-medium text-slate-600">{{ t('listing.searchWithin') }}</span>
@@ -751,9 +764,9 @@ onBeforeUnmount(() => {
               class="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-blue-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#2f5fb6]">
               <div class="aspect-[4/3] overflow-hidden border-b border-slate-100 p-3">
                 <StorefrontImage sizes="xs:90vw sm:45vw md:32vw lg:35vw xl:300px" :width="600" :height="450"
-                  :src="row.image?.Image_Path" :alt="productName(row)" class="h-full w-full object-contain" loading="lazy" />
+                  :src="cartPhotoSource(row, config.public.uploadsUrl)" :alt="productName(row)" class="h-full w-full object-contain" loading="lazy" />
               </div>
-              <div class="flex-1 p-4">
+              <div class="tile-details flex-1 p-4">
                 <p class="text-xs font-medium text-slate-500">{{ row.seller_name || 'ISC' }}</p>
                 <h2 class="mt-1 font-semibold leading-snug text-slate-900">{{ productName(row) }}</h2>
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600" :aria-label="formatRatingSummary(row.review_summary).label">
@@ -869,6 +882,15 @@ onBeforeUnmount(() => {
   height: 6px;
   border-radius: 999px;
   background: rgb(203 213 225);
+}
+
+.price-range-input + .price-range-input {
+  background: transparent;
+}
+
+.price-range-input:focus-visible {
+  outline: 2px solid var(--isc-blue);
+  outline-offset: 7px;
 }
 
 .price-range-input::-webkit-slider-thumb {

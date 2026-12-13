@@ -84,6 +84,8 @@ interface RelSubSubDepartment {
 }
 
 interface Product {
+  Product_Sku?: string | null;
+  Product_Code?: string | null;
   Vendor_Offer_Id?: number | null;
   Seller_Name?: string;
   id: number;
@@ -829,12 +831,16 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
         />
       </div>
 
-      <div class="min-w-0 space-y-4">
-        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+      <div class="part-info min-w-0 space-y-4">
+        <div class="part-reference flex flex-wrap items-center gap-2 text-xs text-slate-600">
           <span class="inline-flex items-center gap-1 rounded-md bg-blue-50 font-semibold text-[#2f5fb6] px-2 py-1">
             {{ t('product.industrialSupply') }}
           </span>
-          <span v-if="product?.Inhouse_Barcode_Source">{{ t('product.code') }}: <span class="font-medium text-slate-700">{{ product?.Inhouse_Barcode_Source }}</span></span>
+          <span v-if="product?.Product_Sku || product?.Product_Code">
+            {{ product.Product_Sku ? (locale === 'ar' ? 'رمز المخزون' : 'SKU') : t('product.code') }}
+            <bdi dir="ltr">{{ product.Product_Sku || product.Product_Code }}</bdi>
+          </span>
+          <span v-if="product?.Inhouse_Barcode_Source">{{ locale === 'ar' ? 'الباركود' : 'Barcode' }}: <span class="font-medium text-slate-700">{{ product?.Inhouse_Barcode_Source }}</span></span>
         </div>
 
         <h1 class="text-2xl md:text-3xl font-bold text-slate-900 leading-tight">
@@ -860,29 +866,12 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
           <div class="text-emerald-700 font-semibold" v-if="Number(product?.Product_Stock ?? 0) > 0">{{ t('product.unitsAvailable', { count: product?.Product_Stock ?? 0 }) }}</div>
           <div class="text-rose-600 font-medium" v-else>{{ t('product.outOfStock') }}</div>
         </div>
-        <div v-if="normalizedIsActive.length" class="grid grid-cols-2 gap-2">
-          <div
-            v-for="(item, idx) in normalizedIsActive"
-            :key="idx"
-            class="rounded-lg bg-white ring-1 ring-slate-200 px-3 py-2 min-h-[56px]
-                  flex flex-col justify-center"
-            :class="!item.value ? 'opacity-70' : ''"
-          >
-            <div
-              class="text-xs text-slate-500"
-              :title="item.label"
-            >
-              {{ item.label }}
-            </div>
-            <div
-              class="text-sm font-semibold text-slate-900"
-              :title="item.value || '—'"
-            >
-              {{ item.value || '—' }}
-            </div>
+        <dl v-if="normalizedIsActive.length" class="part-properties">
+          <div v-for="(item, idx) in normalizedIsActive" :key="idx">
+            <dt>{{ item.label }}</dt>
+            <dd>{{ item.value || '—' }}</dd>
           </div>
-
-        </div>
+        </dl>
         <!-- Bulk pricing tiers -->
         <div v-if="bulkTiers.length" class="mt-4 rounded-xl ring-1 ring-cyan-200 bg-cyan-50/40 p-4">
           <h2 class="text-sm font-semibold text-slate-900">{{ t('product.bulkPricing') }}</h2>
@@ -915,16 +904,18 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
 
       <aside class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 md:col-span-full md:grid md:grid-cols-2 md:gap-x-6 md:p-5 xl:col-span-1 xl:block">
         <div>
-          <div class="text-xs font-medium text-slate-500 mb-1">{{ t('product.webPrice') }}</div>
-          <div class="text-2xl font-bold tabular-nums text-[#2f5fb6]">
-            {{ t('common.omr') }} {{ productFinalPrice.toFixed(3) }}
-            <span class="text-sm font-normal text-slate-500">/ {{ t('product.each') }}</span>
-          </div>
-          <div v-if="productHasDiscount" class="mt-1 flex flex-wrap items-center gap-2">
-            <span class="text-sm text-slate-500 line-through">{{ t('common.omr') }} {{ productOriginalPrice.toFixed(3) }}</span>
-            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-              {{ t('listing.saveAmount', { amount: productUnitDiscount.toFixed(3) }) }}
-            </span>
+          <div class="part-price">
+            <div class="text-xs font-medium text-slate-500 mb-1">{{ t('product.webPrice') }}</div>
+            <div class="text-2xl font-bold tabular-nums text-[#2f5fb6]">
+              {{ t('common.omr') }} {{ productFinalPrice.toFixed(3) }}
+              <span class="text-sm font-normal text-slate-500">/ {{ t('product.each') }}</span>
+            </div>
+            <div v-if="productHasDiscount" class="mt-1 flex flex-wrap items-center gap-2">
+              <span class="text-sm text-slate-500 line-through">{{ t('common.omr') }} {{ productOriginalPrice.toFixed(3) }}</span>
+              <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                {{ t('listing.saveAmount', { amount: productUnitDiscount.toFixed(3) }) }}
+              </span>
+            </div>
           </div>
           <fieldset v-if="sellerOffers.length" class="mt-4 min-w-0 space-y-2">
             <legend class="px-1 text-sm font-semibold">{{ locale === 'ar' ? 'اختر البائع' : 'Choose a seller' }}</legend>
@@ -939,7 +930,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
         </div>
         <div class="mt-4 min-w-0 md:mt-0 xl:mt-4">
           <label for="product-quantity" class="text-sm font-semibold block mb-1 text-slate-700">{{ t('product.quantity') }}</label>
-          <div class="flex items-center gap-2">
+          <div class="part-stepper flex items-center">
             <button
               @click="decrementQty()"
               class="size-11 shrink-0 flex items-center justify-center rounded-lg bg-slate-100 border border-slate-300 hover:bg-slate-200"
@@ -974,6 +965,9 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
             class="isc-primary mt-4 w-full min-h-12 bg-[#2f5fb6] hover:bg-[#254b92] disabled:opacity-60
                    text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition"
           >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="me-2 inline-block size-5">
+              <path d="M2 3h3l3 13h11l3-10H6M11 19a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm9 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/>
+            </svg>
             {{ t('product.addToCart') }}
           </button>
 
@@ -1031,8 +1025,8 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
       </aside>
     </div>
 
-    <div v-if="product" class="mt-6 space-y-6">
-      <div class="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <div v-if="product" class="part-sections mt-6 space-y-6">
+      <div v-if="features?.length" class="part-specs rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
         <h2 class="text-lg md:text-xl font-semibold text-slate-900">{{ t('product.specifications') }}</h2>
         <div class="mt-4 grid gap-x-6 text-sm text-slate-700 md:grid-cols-2 min-[110rem]:grid-cols-3 min-[160rem]:grid-cols-4">
           <div
@@ -1044,9 +1038,6 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
             <div class="font-semibold text-slate-900">
               {{ field(feature.spec_value, 'value') }}
             </div>
-          </div>
-          <div v-if="!features || features.length === 0" class="text-slate-500">
-            {{ t('product.noFeatureInfo') }}
           </div>
         </div>
       </div>
