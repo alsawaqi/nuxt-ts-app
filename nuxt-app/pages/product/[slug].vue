@@ -9,7 +9,7 @@ import { useCartStore } from '~/stores/cart'
 import * as Toastification from 'vue-toastification'
 import { formatRatingSummary, starStates } from '~/utils/productEngagement.js'
 import { filterAndSortProducts, readRecentlyViewed, updateRecentlyViewed, writeRecentlyViewed } from '~/utils/discovery.js'
-import { assetUrl, breadcrumbJsonLd, canonicalUrl, localizedAlternateLinks, openGraphLocale, productJsonLd, seoDescription, seoTitle } from '~/utils/storefrontSeo.js'
+import { socialImageMeta, assetUrl, breadcrumbJsonLd, canonicalUrl, localizedAlternateLinks, openGraphLocale, productJsonLd, productPageMeta } from '~/utils/storefrontSeo.js'
 import { formatBulkTierRange, normalizeBulkTiers, resolveBulkTier } from '~/utils/bulkPricing.js'
 
 import { Swiper, SwiperSlide } from 'swiper/vue'
@@ -225,21 +225,18 @@ const seoBreadcrumbs = computed(() => [
 
 useHead(() => {
   const name = productName(product.value) || t('common.products')
-  const description = seoDescription(
-    productText(product.value),
-    locale.value === 'ar' ? `${name} من مركز المستلزمات الصناعية.` : `${name} from ISC Depot.`,
-  )
+  const { title, description } = productPageMeta(product.value, name, productText(product.value), locale.value)
   const canonical = canonicalUrl(siteUrl.value, productPath.value)
   const image = assetUrl(
     String($r2Url || ''),
     product.value?.images?.[0]?.Image_Path,
-  ) || assetUrl(siteUrl.value, '/logonew1.jpg')
+  )
   const structuredProduct = product.value
     ? productJsonLd({
         product: {
           ...product.value,
           Product_Name: name,
-          Product_Description: productText(product.value),
+          Product_Description: description,
         },
         reviewSummary: reviewSummary.value,
         siteUrl: siteUrl.value,
@@ -266,22 +263,21 @@ useHead(() => {
   ] : []
 
   return {
-    title: seoTitle(name),
+    title,
     meta: [
       { name: 'description', content: description },
-      { property: 'og:title', content: seoTitle(name) },
+      { property: 'og:title', content: title },
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'product' },
       { property: 'og:url', content: canonical },
       { property: 'og:site_name', content: 'ISC Depot' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
-      { property: 'og:image', content: image },
+      ...socialImageMeta(siteUrl.value, locale.value, image, name),
       { property: 'product:price:amount', content: productFinalPrice.value.toFixed(3) },
       { property: 'product:price:currency', content: 'OMR' },
       { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: seoTitle(name) },
+      { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: description },
-      { name: 'twitter:image', content: image },
     ],
     link: [
       { rel: 'canonical', href: canonical },

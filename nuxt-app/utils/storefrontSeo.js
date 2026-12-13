@@ -281,7 +281,8 @@ export const seoTitle = (title, suffix = 'ISC Depot') => {
 }
 
 export const seoDescription = (description, fallback = 'Industrial supplies, tools, parts, and equipment from ISC Depot.') => {
-  const text = compact(description || fallback)
+  const value = compact(description)
+  const text = /[\p{L}\p{N}]/u.test(value) ? value : compact(fallback)
 
   return text.length > 158 ? `${text.slice(0, 155).trim()}...` : text
 }
@@ -309,4 +310,58 @@ export const sitemapXml = (entries) => {
     .join('')
 
   return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`
+}
+
+const privatePages = new Map([
+  ['/cart', ['Shopping Cart', 'Review your items, delivery options and total before checkout.', 'سلة التسوق', 'راجع المنتجات وخيارات التوصيل والمجموع قبل إتمام الطلب.']],
+  ['/cart/checkout', ['Checkout', 'Confirm your order and choose a payment method.', 'إتمام الطلب', 'راجع طلبك واختر طريقة الدفع.']],
+  ['/account', ['My Account', 'Manage your account, orders and saved addresses.', 'حسابي', 'إدارة حسابك وطلباتك وعناوينك المحفوظة.']],
+  ['/login', ['Sign In', 'Sign in to manage your ISC Depot orders and account.', 'تسجيل الدخول', 'سجّل الدخول لإدارة طلباتك وحسابك.']],
+  ['/register', ['Create an Account', 'Create an ISC Depot account to place and track orders.', 'إنشاء حساب', 'أنشئ حسابًا لتقديم طلباتك ومتابعتها.']],
+  ['/forgot-password', ['Forgot Password', 'Request a password reset link for your account.', 'نسيت كلمة المرور', 'اطلب رابطًا لإعادة تعيين كلمة المرور.']],
+  ['/reset-password', ['Reset Password', 'Set a new account password.', 'إعادة تعيين كلمة المرور', 'اختر كلمة مرور جديدة لحسابك.']],
+  ['/already-verified', ['Email Already Verified', 'Your email address is already verified.', 'البريد الإلكتروني مؤكد مسبقًا', 'تم تأكيد عنوان بريدك الإلكتروني مسبقًا.']],
+  ['/verified-success', ['Email Verified', 'Your email address has been verified.', 'تم تأكيد البريد الإلكتروني', 'تم تأكيد عنوان بريدك الإلكتروني بنجاح.']],
+  ['/verify-error', ['Email Verification Failed', 'Review the next steps to verify your email address.', 'تعذر تأكيد البريد الإلكتروني', 'اطّلع على خطوات تأكيد عنوان بريدك الإلكتروني.']],
+])
+
+export function privatePageMeta(path, locale = 'en') {
+  const route = stripLocalePrefix(path)
+  const copy = privatePages.get(route.startsWith('/account/') ? '/account' : route)
+  if (!copy) return null
+  const index = locale === 'ar' ? 2 : 0
+  return { title: seoTitle(copy[index]), description: copy[index + 1] }
+}
+
+export function productPageMeta(product, name, text, locale = 'en') {
+  const code = compact(product?.Product_Sku) || compact(product?.Product_Code) || compact(product?.id)
+  const label = code ? `${name} – ${code}` : name
+  const arabic = locale === 'ar'
+  const details = seoDescription(text, '')
+  const fallback = arabic
+    ? `تسوّق ${label} من مركز المستلزمات الصناعية في عُمان. اطّلع على المواصفات والسعر والتوفر.`
+    : `Shop ${label} at ISC Depot in Oman. View specifications, price and availability.`
+  const description = details && (!arabic || /\p{Script=Arabic}/u.test(details))
+    ? seoDescription(`${label} — ${details}`)
+    : seoDescription(fallback)
+  return { title: seoTitle(label), description }
+}
+
+export function socialImageMeta(siteUrl, locale, photo, label) {
+  const cover = canonicalUrl(siteUrl, locale === 'ar' ? '/share-ar.jpg' : '/share-en.jpg')
+  const url = photo || cover
+  const alt = photo ? label : locale === 'ar'
+    ? 'المستلزمات الصناعية والأدوات في عُمان | ISC Depot'
+    : 'Industrial supplies and tools in Oman | ISC Depot'
+  return [
+    { property: 'og:image', content: url },
+    { property: 'og:image:alt', content: alt },
+    ...(!photo ? [
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { property: 'og:image:type', content: 'image/jpeg' },
+    ] : []),
+    { name: 'twitter:image', content: url },
+    { name: 'twitter:image:alt', content: alt },
+  ]
 }

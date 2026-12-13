@@ -5,7 +5,7 @@ definePageMeta({
 })
 
 import { ref } from 'vue'
-import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd } from '~/utils/storefrontSeo.js'
+import { socialImageMeta, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd } from '~/utils/storefrontSeo.js'
 
 const config = useRuntimeConfig()
 const { locale, localePath } = useStorefrontLocale()
@@ -24,7 +24,6 @@ const contactCopy = computed(() => locale.value === 'ar'
 
 useHead(() => {
   const canonical = canonicalUrl(siteUrl.value, localePath('/contact'))
-  const image = assetUrl(siteUrl.value, '/logonew1.jpg')
   const title = seoTitle(contactCopy.value.title)
 
   return {
@@ -37,11 +36,10 @@ useHead(() => {
       { property: 'og:url', content: canonical },
       { property: 'og:site_name', content: 'ISC Depot' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
-      { property: 'og:image', content: image },
+      ...socialImageMeta(siteUrl.value, locale.value),
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: title },
       { name: 'twitter:description', content: contactCopy.value.description },
-      { name: 'twitter:image', content: image },
     ],
     link: [
       { rel: 'canonical', href: canonical },

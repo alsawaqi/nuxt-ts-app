@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { findPolicyPage, policyPages } from '~/utils/policyPages'
-import { assetUrl, breadcrumbJsonLd, canonicalUrl, localizedAlternateLinks, openGraphLocale, seoDescription, seoTitle, webPageJsonLd } from '~/utils/storefrontSeo.js'
+import { socialImageMeta, breadcrumbJsonLd, canonicalUrl, localizedAlternateLinks, openGraphLocale, seoDescription, seoTitle, webPageJsonLd } from '~/utils/storefrontSeo.js'
 
 definePageMeta({
   layout: 'layouts',
@@ -30,7 +30,6 @@ useHead(() => {
   const basePath = `/policies/${slug.value}`
   const currentPath = localePath(basePath)
   const canonical = canonicalUrl(siteUrl.value, currentPath)
-  const image = assetUrl(siteUrl.value, '/logonew1.jpg')
 
   return {
     title: seoTitle(title),
@@ -42,11 +41,10 @@ useHead(() => {
       { property: 'og:url', content: canonical },
       { property: 'og:site_name', content: 'ISC Depot' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
-      { property: 'og:image', content: image },
+      ...socialImageMeta(siteUrl.value, locale.value),
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: seoTitle(title) },
       { name: 'twitter:description', content: description },
-      { name: 'twitter:image', content: image },
     ],
     link: [
       { rel: 'canonical', href: canonical },

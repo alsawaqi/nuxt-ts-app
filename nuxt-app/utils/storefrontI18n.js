@@ -1304,12 +1304,46 @@ export const localizedField = (source, fields, locale = 'en', fallback = '') => 
   return fallback
 }
 
-export const productDisplayName = (product, locale = 'en') => localizedField(
-  product,
-  ['Product_Name', 'name', 'Search_Title'],
-  locale,
-  ''
-)
+// Only translate known catalogue names when a merchant has not supplied Arabic.
+const arabicCatalogue = new Map([
+  ['gate motor stand', 'قاعدة محرك بوابة'],
+  ['gate motor gear rack', 'قضيب مسنن لمحرك بوابة'],
+  ['motor fan cover', 'غطاء مروحة المحرك'],
+  ['permanent magnet synchronous motor', 'محرك متزامن بمغناطيس دائم'],
+  ['motor rotor', 'العضو الدوار للمحرك'],
+  ['single output shaft', 'عمود خرج مفرد'],
+  ['vibrator motor', 'محرك اهتزاز'],
+  ['wire stripper', 'أداة تعرية الأسلاك'],
+  ['wire stripper plier', 'كماشة تعرية الأسلاك'],
+  ['magnetic sweeper', 'مكنسة مغناطيسية'],
+  ['fan cover', 'غطاء المروحة'],
+  ['gate motors accessories', 'ملحقات محركات البوابات'],
+  ['wire strippers', 'أدوات تعرية الأسلاك'],
+  ['single-phase induction motors', 'محركات حثية أحادية الطور'],
+  ['three-phase induction motors', 'محركات حثية ثلاثية الطور'],
+  ['permanent magnet synchronous motors (pmsm)', 'محركات متزامنة بمغناطيس دائم (PMSM)'],
+  ['vibrator motors', 'محركات اهتزاز'],
+  ['spare parts', 'قطع غيار'],
+  ['workshop sweepers', 'مكانس الورش'],
+])
+
+function catalogueName(source, fields, locale) {
+  let name = localizedField(source, fields, locale)
+  if (!/[\p{L}\p{N}]/u.test(name)) {
+    name = localizedField(source, fields, locale === 'ar' ? 'en' : 'ar')
+    if (!/[\p{L}\p{N}]/u.test(name)) return ''
+  }
+  if (locale !== 'ar') return name
+  const motor = /^AC Motor (1|3)Ph?,?\s+(\d+(?:\.\d+)?)\s*HP$/i.exec(name)
+  if (motor) {
+    const phase = motor[1] === '1' ? 'أحادي الطور' : 'ثلاثي الطور'
+    return `محرك تيار متردد ${phase} ${motor[2]} حصان`
+  }
+  return arabicCatalogue.get(name.toLowerCase()) || name
+}
+
+export const productDisplayName = (product, locale = 'en') =>
+  catalogueName(product, ['Product_Name', 'name', 'Search_Title'], locale)
 
 export const productDescription = (product, locale = 'en') => localizedField(
   product,
@@ -1326,17 +1360,10 @@ const categoryFields = [
   'Search_Title',
 ]
 
-export const categoryDisplayName = (category, locale = 'en') => {
-  const name = localizedField(category, categoryFields, locale)
-  // Some imported categories use a period for a missing translation.
-  if (!/^[.\s]+$/.test(name)) return name
-  const alternate = localizedField(category, categoryFields, locale === 'ar' ? 'en' : 'ar')
-  return /^[.\s]+$/.test(alternate) ? '' : alternate
-}
+export const categoryDisplayName = (category, locale = 'en') =>
+  catalogueName(category, categoryFields, locale)
 
-export const categoryDescription = (category, locale = 'en') => localizedField(
-  category,
-  ['Product_Sub_Sub_Department_Description', 'description'],
-  locale,
-  ''
-)
+export const categoryDescription = (category, locale = 'en') => {
+  const text = localizedField(category, ['Product_Sub_Sub_Department_Description', 'description'], locale)
+  return /[\p{L}\p{N}]/u.test(text) ? text : ''
+}

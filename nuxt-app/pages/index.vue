@@ -4,7 +4,7 @@
     alias: ['/ar'],
   })
 import { ref, watch, onMounted, computed } from 'vue'
-import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
+import { socialImageMeta, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
 import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { directoryCache, isFreshDirectory, subcategories, subSubcategories } from '~/utils/directoryCache.js'
 import { canWarmBranches, observeMobileBranches } from '~/utils/mobileBranches.js'
@@ -84,12 +84,11 @@ const siteUrl = computed(() => String(config.public.siteUrl || ''))
 useHead(() => {
   const title = locale.value === 'ar'
     ? 'المستلزمات الصناعية والأدوات في عُمان'
-    : 'Industrial Supplies, Tools and Equipment in Oman'
+    : 'Industrial Supplies & Equipment in Oman'
   const description = locale.value === 'ar'
     ? 'تسوّق المستلزمات الصناعية والأدوات وقطع الغيار والمعدات من مركز المستلزمات الصناعية في سلطنة عُمان.'
     : 'Shop industrial supplies, tools, parts and equipment from Industrial Supplies Center LLC in Oman.'
   const canonical = canonicalUrl(siteUrl.value, localePath('/'))
-  const image = assetUrl(siteUrl.value, '/logonew1.jpg')
 
   return {
     title: seoTitle(title),
@@ -101,11 +100,10 @@ useHead(() => {
       { property: 'og:url', content: canonical },
       { property: 'og:site_name', content: 'ISC Depot' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
-      { property: 'og:image', content: image },
+      ...socialImageMeta(siteUrl.value, locale.value),
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: seoTitle(title) },
       { name: 'twitter:description', content: description },
-      { name: 'twitter:image', content: image },
     ],
     link: [
       { rel: 'canonical', href: canonical },

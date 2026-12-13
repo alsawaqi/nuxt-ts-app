@@ -58,3 +58,10 @@ export function sitemapXml(entries: Array<{
   changefreq?: string
   priority?: number | string
 }>): string
+
+type PageMeta = { title: string; description: string }
+export function privatePageMeta(path: string, locale?: StorefrontSeoLocale): PageMeta | null
+export function productPageMeta(product: unknown, name: string, text: string, locale?: StorefrontSeoLocale): PageMeta
+export function socialImageMeta(siteUrl: string, locale: StorefrontSeoLocale, photo?: string | null, label?: string): Array<
+  { property: string; content: string } | { name: string; content: string }
+>

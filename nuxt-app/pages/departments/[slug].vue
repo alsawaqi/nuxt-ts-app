@@ -9,7 +9,7 @@ import { ref, watch, onBeforeUnmount, computed } from 'vue'
 import { activeDescendantState } from '~/utils/accessibility.js'
 import { filterAndSortProducts } from '~/utils/discovery.js'
 import { formatRatingSummary, starStates } from '~/utils/productEngagement.js'
-import { assetUrl, breadcrumbJsonLd, canonicalUrl, collectionPageJsonLd, localizedAlternateLinks, openGraphLocale, seoDescription, seoTitle } from '~/utils/storefrontSeo.js'
+import { socialImageMeta, assetUrl, breadcrumbJsonLd, canonicalUrl, collectionPageJsonLd, localizedAlternateLinks, openGraphLocale, seoDescription, seoTitle } from '~/utils/storefrontSeo.js'
 const { $axios, $r2Url } = useNuxtApp()
 const config = useRuntimeConfig()
 const { t, isArabic, locale, localePath, categoryName, categoryText, productName } = useStorefrontLocale()
@@ -212,13 +212,13 @@ useHead(() => {
   const title = categoryName(subsubdepartment.value) || t('common.products')
   const description = seoDescription(
     categoryText(subsubdepartment.value),
-    locale.value === 'ar' ? `تسوّق منتجات ${title} من مركز المستلزمات الصناعية.` : `Shop ${title} products from ISC Depot.`,
+    locale.value === 'ar' ? `تسوّق ${title} من مركز المستلزمات الصناعية في عُمان. قارن المواصفات والأسعار وتحقّق من التوفر.` : `Shop ${title} at ISC Depot in Oman. Compare specifications, prices and availability.`,
   )
   const canonical = canonicalUrl(siteUrl.value, categoryPath.value)
   const image = assetUrl(
     String($r2Url || ''),
     subsubdepartment.value?.Image_Path,
-  ) || assetUrl(siteUrl.value, '/logonew1.jpg')
+  )
   const breadcrumbs = [
     { name: t('common.home'), path: localePath('/') },
     { name: title, path: categoryPath.value },
@@ -234,11 +234,10 @@ useHead(() => {
       { property: 'og:url', content: canonical },
       { property: 'og:site_name', content: 'ISC Depot' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
-      { property: 'og:image', content: image },
+      ...socialImageMeta(siteUrl.value, locale.value, image, title),
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: seoTitle(title) },
       { name: 'twitter:description', content: description },
-      { name: 'twitter:image', content: image },
     ],
     link: [
       { rel: 'canonical', href: canonical },
