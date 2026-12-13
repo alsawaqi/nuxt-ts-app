@@ -50,7 +50,7 @@ test('home navigation retains category context and discards stale responses', as
   assert.ok(header.includes('query: { section, deptId, subId }'))
   assert.ok(home.includes('watch([selectedDepartment, selectedSubCategory], loadCategories)'))
   assert.ok(home.includes('if (version !== requestVersion) return'))
-  assert.ok(home.includes('if (version === requestVersion) subSubCategories.value'))
+  assert.match(home, /if \(version !== requestVersion\) return\s+subCategories.value = children\s+subSubCategories.value = leaves/)
   assert.ok(home.includes(':to="itemLocation(item)"'))
 })
 

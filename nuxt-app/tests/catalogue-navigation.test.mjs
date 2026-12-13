@@ -4,7 +4,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { setImmediate } from 'node:timers/promises'
 import ts from 'typescript'
-import { directoryCache, isFreshDirectory } from '../utils/directoryCache.js'
+import { directoryCache, isFreshDirectory, subcategories, subSubcategories } from '../utils/directoryCache.js'
 import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { categoryDisplayName, localizedField } from '../utils/storefrontI18n.js'
@@ -17,7 +17,7 @@ test('category labels fall back to the real name for a dot placeholder', () => {
   assert.equal(categoryDisplayName({ name: '.' }, 'ar'), '')
 })
 
-async function catalogue(brands = [], language = 'en') {
+async function catalogue(brands = [], language = 'en', fetchBranch) {
   const file = new URL('../pages/index.vue', import.meta.url)
   const { descriptor } = parse(readFileSync(file, 'utf8'), { filename: file.pathname })
   const { content } = compileScript(descriptor, { id: 'directory-test' })
@@ -37,7 +37,8 @@ async function catalogue(brands = [], language = 'en') {
     exports,
     require: name => name === 'vue'
       ? { ...vue, onMounted() {}, withAsyncContext: fn => [fn(), () => {}] }
-      : { directoryCache, isFreshDirectory },
+      : { directoryCache, isFreshDirectory, subcategories, subSubcategories },
+    clearTimeout, onBeforeUnmount() {},
     definePageMeta() {},
     useRoute: () => route,
     useRouter: () => ({}),
@@ -48,7 +49,11 @@ async function catalogue(brands = [], language = 'en') {
       locale: vue.ref(language), field: (row, fields) => localizedField(row, fields, language),
     }),
     useNuxtApp: () => ({
-      $axios: { async get(url) { requests.push(url); return { data: data[url] } } },
+      $axios: { async get(url) {
+        requests.push(url)
+        if (fetchBranch && url.endsWith('categories')) return fetchBranch(url)
+        return { data: data[url] }
+      } },
     }),
     useAsyncData: async (_, fetcher, options) => {
       const data = vue.ref()
@@ -160,4 +165,49 @@ test('directory data expires, is scoped to the app and never overrides explicit 
   assert.equal(directoryCache('brands', app, initial), undefined)
   app.isHydrating = true
   assert.equal(directoryCache('brands', app, initial), entry)
+})
+
+test('direct links load both levels together and stale responses cannot overwrite a new branch', async () => {
+  const pending = []
+  const { page, follow, requests } = await catalogue([], 'en', () =>
+    new Promise(resolve => pending.push(resolve)))
+  await follow({ query: { deptId: 1, subId: 3 } })
+  assert.deepEqual(requests.slice(1), ['/api/categories/1/subcategories', '/api/subcategories/3/subsubcategories'])
+  await follow({ query: { deptId: 2 } })
+  pending[2]({ data: [{ id: 4, name: 'Other' }] })
+  await setImmediate()
+  pending[0]({ data: [{ id: 3 }] })
+  pending[1]({ data: [{ id: 5 }] })
+  await setImmediate()
+  assert.equal(page.categoryItems.value[0].id, 4)
+  await follow({ query: { deptId: 1, subId: 3 } })
+  assert.equal(page.categoryItems.value[0].id, 5)
+  assert.equal(requests.length, 4)
+})
+
+test('prefetch and click share one request per level and per client, including empty results', async () => {
+  let calls = 0
+  const get = async () => { calls++; return { data: [] } }
+  const client = { get }
+  const first = subcategories(client, 1)
+  assert.equal(subcategories(client, 1), first)
+  await first
+  await subcategories(client, 1)
+  await subSubcategories(client, 1)
+  await subcategories({ get }, 1)
+  assert.equal(calls, 3)
+})
+
+test('failed and malformed branch responses are retried and old branches are evicted', async () => {
+  let calls = 0
+  const client = { async get() {
+    calls++
+    if (calls === 1) throw new Error('offline')
+    return { data: calls === 2 ? {} : [] }
+  } }
+  await assert.rejects(subcategories(client, 1), /offline/)
+  await assert.rejects(subcategories(client, 1), /Invalid category list/)
+  for (let id = 1; id <= 33; id++) await subcategories(client, id)
+  await subcategories(client, 1)
+  assert.equal(calls, 36)
 })

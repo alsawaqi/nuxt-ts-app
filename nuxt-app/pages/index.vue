@@ -6,7 +6,7 @@
 import { ref, watch, onMounted, computed } from 'vue'
 import { assetUrl, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
 import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { directoryCache, isFreshDirectory } from '~/utils/directoryCache.js'
+import { directoryCache, isFreshDirectory, subcategories, subSubcategories } from '~/utils/directoryCache.js'
 import HomeSlider from '~/components/HomeSlider.vue'
 
 const route = useRoute()
@@ -172,35 +172,55 @@ function itemLocation(item: any) {
 const backLocation = computed(() => categoryLocation(selectedSubCategory.value ? selectedDepartment.value ?? undefined : undefined))
 const router = useRouter()
 
-// A previous level may finish loading after Back, or after a different category was selected.
+let intentTimer: ReturnType<typeof setTimeout> | undefined
+function cancelIntent() {
+  clearTimeout(intentTimer)
+  intentTimer = undefined
+}
+
+function prepareBranch(item: any) {
+  cancelIntent()
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean, effectiveType?: string } }).connection
+  if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
+  const id = categoryId(String(item.id))
+  if (!id) return
+  const level = activePieLevel.value
+  // Ignore a pointer crossing several cards. Only warm the branch being considered.
+  intentTimer = setTimeout(() => {
+    const task = level === 'department' ? subcategories($axios, id)
+      : level === 'subDepartment' ? subSubcategories($axios, id)
+      : preloadRouteComponents(itemLocation(item).path)
+    void task.catch(() => { /* Normal navigation will retry. */ })
+  }, 120)
+}
+
 let requestVersion = 0
-let loadedDepartment: number | null = null
+onBeforeUnmount(() => {
+  cancelIntent()
+  requestVersion++
+})
+
 async function loadCategories() {
+  cancelIntent()
   const version = ++requestVersion
   const dept = selectedDepartment.value
   const sub = selectedSubCategory.value
   hovered.value = null
   loadError.value = false
-  loadingCategories.value = false
+  loadingCategories.value = Boolean(dept)
+  subCategories.value = []
   subSubCategories.value = []
-  if (loadedDepartment !== dept) {
-    subCategories.value = []
-    loadedDepartment = null
-  }
   if (!dept) return
 
-  loadingCategories.value = true
   try {
-    if (loadedDepartment !== dept) {
-      const { data } = await $axios.get(`/api/categories/${dept}/subcategories`)
-      if (version !== requestVersion) return
-      subCategories.value = data || []
-      loadedDepartment = dept
-    }
-    if (sub) {
-      const { data } = await $axios.get(`/api/subcategories/${sub}/subsubcategories`)
-      if (version === requestVersion) subSubCategories.value = data || []
-    }
+    // Both IDs are already in deep links and history entries.
+    const [children, leaves] = await Promise.all([
+      subcategories($axios, dept),
+      sub ? subSubcategories($axios, sub) : [],
+    ])
+    if (version !== requestVersion) return
+    subCategories.value = children
+    subSubCategories.value = leaves
   } catch {
     if (version === requestVersion) loadError.value = true
   } finally {
@@ -491,8 +511,8 @@ const crumbs = computed(() => {
                     :class="[
                       hovered === i ? 'scale-[1.055] drop-shadow-lg' : '',
                       hovered !== null && hovered !== i ? 'opacity-35' : 'opacity-100'
-                    ]" role="button" :aria-label="s.label" tabindex="0" @keydown.space.prevent="onSliceClick(s.item)" @mouseenter="hovered = i" @mouseleave="hovered = null"
-                    @focus="hovered = i" @blur="hovered = null" @click="onSliceClick(s.item)"
+                    ]" role="button" :aria-label="s.label" tabindex="0" @keydown.space.prevent="onSliceClick(s.item)" @mouseenter="hovered = i; prepareBranch(s.item)" @mouseleave="hovered = null; cancelIntent()"
+                    @focus="hovered = i; prepareBranch(s.item)" @blur="hovered = null; cancelIntent()" @click="onSliceClick(s.item)"
                     @keyup.enter="onSliceClick(s.item)" style="transform-origin: 120px 120px;">
                     <path :d="s.d" :fill="s.color" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" />
                   </g>
@@ -527,7 +547,7 @@ const crumbs = computed(() => {
 
                 <TransitionGroup v-else name="pie-list" tag="div" class="grid min-w-0 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
                   <button v-for="(s, i) in slices" :key="`list-${activePieLevel}-${s.id}`" type="button"
-                    @mouseenter="hovered = i" @mouseleave="hovered = null" @focus="hovered = i" @blur="hovered = null"
+                    @mouseenter="hovered = i; prepareBranch(s.item)" @mouseleave="hovered = null; cancelIntent()" @focus="hovered = i; prepareBranch(s.item)" @blur="hovered = null; cancelIntent()"
                     @click="onSliceClick(s.item)" class="group flex min-h-[66px] items-center gap-3 rounded-2xl border bg-white p-3 text-start transition-all duration-200
                       hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#07B6C6]/50"
                     :class="hovered === i ? 'border-slate-300 shadow-md' : 'border-slate-200'">
@@ -555,7 +575,9 @@ const crumbs = computed(() => {
 
       <div v-else :class="viewMode === 'grid' ? 'directory-grid' : 'directory-list'">
         <NuxtLink v-for="(item, index) in categoryItems" :key="item.id" :to="itemLocation(item)"
-          class="directory-item" :prefetch="false">
+          class="directory-item" :prefetch="false"
+          @mouseenter="prepareBranch(item)" @mouseleave="cancelIntent"
+          @focus="prepareBranch(item)" @blur="cancelIntent">
           <div class="directory-image">
             <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
               :sizes="viewMode === 'grid' ? '50vw sm:33vw md:25vw lg:240px xl:300px' : '72px'"

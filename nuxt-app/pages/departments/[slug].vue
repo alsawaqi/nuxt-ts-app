@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isFreshDirectory } from '~/utils/directoryCache.js'
+import { isFreshDirectory, subcategories } from '~/utils/directoryCache.js'
 definePageMeta({
   layout: 'layouts',
   alias: ['/ar/departments/:slug'],
@@ -459,14 +459,14 @@ const { data: categoryData, error: categoryError } = await useAsyncData(category
         ? $axios.get('/api/productdepartment')
         : Promise.resolve({ data: knownDepartments ?? [] }),
       parentDeptId.value && parentSubId.value
-        ? $axios.get(`/api/categories/${parentDeptId.value}/subcategories`)
-        : Promise.resolve({ data: [] }),
+        ? subcategories($axios, parentDeptId.value)
+        : [],
     ])
     return {
       department: department.data,
       products: productResponse.data,
       parentDept: departments.data.find((d: any) => Number(d.id) === parentDeptId.value) || null,
-      parentSub: subs.data.find((d: any) => Number(d.id) === parentSubId.value) || null,
+      parentSub: subs.find((d: any) => Number(d.id) === parentSubId.value) || null,
     }
   } catch (error) { throw categoryPageError(error) }
 })
