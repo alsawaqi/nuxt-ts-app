@@ -73,8 +73,10 @@ const productBrands = computed(() => {
 const matchingBrands = computed(() => {
   const query = brandFilter.value.trim().toLowerCase()
   if (!query) return productBrands.value
-  return productBrands.value.filter(brand => brand.label.toLowerCase().includes(query)
-    || brand.Products_Brands_Name?.toLowerCase().includes(query))
+  return productBrands.value.filter(brand =>
+    [brand.label, brand.Products_Brands_Name, brand.Brand_Name, brand.name]
+      .some(name => typeof name === 'string' && name.toLowerCase().includes(query)),
+  )
 })
 
 const siteUrl = computed(() => String(config.public.siteUrl || ''))

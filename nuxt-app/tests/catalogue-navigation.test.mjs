@@ -116,3 +116,14 @@ test('Arabic brand names fall back to the original name and either name is searc
   page.brandFilter.value = 'Power'
   assert.equal(page.matchingBrands.value[0].label, 'Power')
 })
+
+test('translated legacy brands remain searchable by both older name fields', async () => {
+  const { page } = await catalogue([
+    { id: 1, Brand_Name: 'Air', Products_Brands_Name_Ar: 'هواء' },
+    { id: 2, name: 'Tools', Products_Brands_Name_Ar: 'أدوات' },
+  ], 'ar')
+  page.brandFilter.value = 'AIR'
+  assert.equal(page.matchingBrands.value[0]?.label, 'هواء')
+  page.brandFilter.value = 'tools'
+  assert.equal(page.matchingBrands.value[0]?.label, 'أدوات')
+})
