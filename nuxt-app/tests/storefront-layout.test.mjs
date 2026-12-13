@@ -95,8 +95,18 @@ test('home category grids and lists pass missing paths through the image fallbac
 test('category grids show whole images and align the first line of every label', async () => {
   const home = await source('pages/index.vue')
   assert.match(home, /\.directory-grid \.directory-image :deep\(img\)[^{]*\{[^}]*object-fit: contain/)
-  assert.match(home, /\.directory-grid \.directory-caption \{[^}]*align-items: flex-start;[^}]*text-align: center/)
-  assert.ok(home.includes(`<ChevronRightIcon v-if="viewMode === 'list'"`))
+  assert.match(home, /\.directory-grid \.directory-caption \{[^}]*align-items: flex-start;[^}]*text-align: start/)
+  assert.match(home, /<ArrowRightIcon aria-hidden="true"[^>]+rtl:rotate-180/)
+  assert.match(home, /cataloguePosition.get\(item.id\)/)
+})
+
+test('the storefront retains native accessible choice controls and system contrast fallback', async () => {
+  const cart = await source('pages/cart/index.vue')
+  assert.equal(cart.match(/type="radio" name="delivery-method"/g)?.length, 2)
+  const css = await source('assets/css/isc.css')
+  assert.match(css, /@media \(forced-colors:none\)[\s\S]*appearance:none/)
+  assert.match(css, /input\[type=radio\]\):focus-visible/)
+  assert.match(css, /:checked[\s\S]*box-shadow:inset/)
 })
 
 test('customer pages use the shared storefront edges in every checkout state', async () => {

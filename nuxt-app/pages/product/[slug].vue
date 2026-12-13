@@ -971,7 +971,7 @@ watch([slug, () => route.query.vendor_offer_id], async ([nextSlug], [previousSlu
             v-if="!isOutOfStock"
             :disabled="offerLoading"
             @click="addToCart"
-            class="mt-4 w-full min-h-12 bg-[#2f5fb6] hover:bg-[#254b92] disabled:opacity-60
+            class="isc-primary mt-4 w-full min-h-12 bg-[#2f5fb6] hover:bg-[#254b92] disabled:opacity-60
                    text-white text-sm font-semibold py-2.5 rounded-lg shadow-sm transition"
           >
             {{ t('product.addToCart') }}

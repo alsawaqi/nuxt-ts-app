@@ -13,7 +13,7 @@ export default defineNuxtConfig({
     '~/plugins/init-auth.global.ts',
   ],
 
-  css: ['assets/css/storefront-rtl.css'],
+  css: ['assets/css/storefront-rtl.css', 'assets/css/isc.css'],
 
   modules: ['@pinia/nuxt', '@nuxtjs/tailwindcss', '@nuxt/image'],
   image: { provider: 'ipx', quality: 78, format: ['webp'], domains: [] },

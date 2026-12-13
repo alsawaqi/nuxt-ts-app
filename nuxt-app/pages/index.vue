@@ -5,7 +5,7 @@
   })
 import { ref, watch, onMounted, computed } from 'vue'
 import { socialImageMeta, canonicalUrl, localizedAlternateLinks, openGraphLocale, organizationJsonLd, seoTitle, webPageJsonLd, websiteJsonLd } from '~/utils/storefrontSeo.js'
-import { Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ArrowRightIcon, Squares2X2Icon, ListBulletIcon, ChartPieIcon, ChevronRightIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { directoryCache, isFreshDirectory, subcategories, subSubcategories } from '~/utils/directoryCache.js'
 import { canWarmBranches, observeMobileBranches } from '~/utils/mobileBranches.js'
 import HomeSlider from '~/components/HomeSlider.vue'
@@ -270,6 +270,11 @@ const nameFilter = computed({
   get: () => filtersByPath.value[levelPath.value] || '',
   set: (value: string) => { filtersByPath.value[levelPath.value] = value },
 })
+// Keep the printed catalogue position stable while the buyer filters a level.
+const cataloguePosition = computed(() => new Map(
+  levelItems.value.map((item, index) => [item.id, String(index + 1).padStart(2, '0')] as const),
+))
+
 const categoryItems = computed(() => {
   const query = nameFilter.value.trim().toLowerCase()
   if (!query) return levelItems.value
@@ -589,6 +594,7 @@ const crumbs = computed(() => {
           @mouseenter="prepareBranch(item)" @mouseleave="cancelIntent"
           @focus="prepareBranch(item)" @blur="cancelIntent">
           <div class="directory-image">
+            <span v-if="viewMode === 'grid'" aria-hidden="true" class="isc-index" :data-position="cataloguePosition.get(item.id)" />
             <StorefrontImage :src="imageSrc(getItemImage(item))" alt="" :loading="index < 2 ? 'eager' : 'lazy'"
               :fetchpriority="!atTop && index < 2 ? 'high' : 'auto'"
               :sizes="viewMode === 'grid' ? '50vw sm:33vw md:25vw lg:240px xl:300px' : '72px'"
@@ -596,7 +602,7 @@ const crumbs = computed(() => {
           </div>
           <div class="directory-caption">
             <span>{{ getItemName(item) }}</span>
-            <ChevronRightIcon v-if="viewMode === 'list'" class="size-[1.1em] shrink-0 text-[#225cc1] rtl:rotate-180" aria-hidden="true" />
+            <ArrowRightIcon aria-hidden="true" class="size-[1.1em] shrink-0 text-[#225cc1] rtl:rotate-180" />
           </div>
         </NuxtLink>
       </div>
@@ -615,11 +621,12 @@ const crumbs = computed(() => {
   --outline: #dbe2ed;
   --control: clamp(2.875rem, 2.65vw, 3.625rem);
   padding-top: clamp(1rem, 1.45vw, 2.25rem);
+  --edge: clamp(0.75rem, 2.5vw, 5rem);
   color: #10223e;
 }
 .directory-banner {
   margin-bottom: clamp(1.25rem, 1.9vw, 2.125rem);
-  border-radius: clamp(0.75rem, 0.75vw, 1.25rem);
+  border-radius: 0;
 }
 #categories { scroll-margin-top: 2rem; }
 .directory-toolbar, .directory-trail, .directory-title, .directory-caption, .directory-back,
@@ -683,8 +690,8 @@ const crumbs = computed(() => {
   transition: border-color .18s, box-shadow .18s;
 }
 .directory-grid .directory-item { flex-direction: column; }
-.directory-grid .directory-image { flex: none; min-width: 0; margin: 0.75rem 0.75rem 0; aspect-ratio: 4 / 3; }
-.directory-grid .directory-caption { align-items: flex-start; justify-content: center; text-align: center; }
+.directory-grid .directory-image { flex: none; min-width: 0; margin: 0; aspect-ratio: 1.43; }
+.directory-grid .directory-caption { align-items: flex-start; justify-content: space-between; text-align: start; }
 .directory-image { overflow: hidden; }
 .directory-image :deep(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .directory-grid .directory-image :deep(img),
@@ -710,7 +717,7 @@ const crumbs = computed(() => {
 }
 @media (max-width: 39.99rem) {
   .directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
-  .directory-grid .directory-image { margin: 0.625rem 0.625rem 0; aspect-ratio: 6 / 5; }
+  .directory-grid .directory-image { aspect-ratio: 1.12; }
   .brand-item { flex-direction: column; padding: 0.75rem; font-size: 0.9rem; }
   .directory-title h1 { font-size: 1.35rem; }
   .directory-item { font-size: 0.875rem; border-radius: 0.625rem; }
@@ -720,15 +727,15 @@ const crumbs = computed(() => {
 }
 @media (max-width: 26rem) {
   .directory-filter { flex-basis: 100%; }
-  .directory-title { width: auto; flex: 1; gap: 0.5rem; }
+  .directory-title { grid-column: 1 / -1; }
   .directory-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-  .directory-views { grid-column: 2; grid-row: 1; }
-  .directory-filter { grid-column: 1 / -1; }
-  .directory-title h1 { font-size: 1.125rem; }
+  .directory-views { grid-column: 2; grid-row: 2; }
+  .directory-filter { grid-column: 1; width: 100%; }
+  .directory-title h1 { font-size: 1.3rem; }
   .directory-title { flex-wrap: nowrap; }
-  .directory-toolbar.nested .directory-title { grid-column: 1 / -1; flex-wrap: nowrap; }
+  #brand .directory-filter { grid-column: 1 / -1; }
   .directory-toolbar.nested .directory-filter { grid-column: 1; padding-inline-start: 0.5rem; }
-  .directory-toolbar.nested .directory-views { grid-row: 2; }
+
 
 }
 .pie-list-enter-active,

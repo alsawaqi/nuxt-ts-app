@@ -492,7 +492,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="store-frame py-5 text-slate-900 [overflow-wrap:anywhere] sm:py-7">
+  <main class="store-frame store-page listing-page py-5 text-slate-900 [overflow-wrap:anywhere] sm:py-7">
     <nav :aria-label="isArabic ? 'مسار التنقل' : 'Breadcrumb'" class="mb-4">
       <ol class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
         <li>

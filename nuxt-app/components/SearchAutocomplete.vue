@@ -132,7 +132,7 @@ function label(item: SearchItem) {
 
 <template>
   <div ref="box" class="relative">
-    <div class="flex min-h-11 items-stretch rounded-lg bg-slate-50 ring-1 ring-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-[#2F5FB6] transition">
+    <div class="isc-search flex min-h-11 items-stretch rounded-lg bg-slate-50 ring-1 ring-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-[#2F5FB6] transition">
       <input
         :value="q"
         @input="onInput"
@@ -158,6 +158,7 @@ function label(item: SearchItem) {
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"/>
         </svg>
+        <span class="hidden xl:inline">{{ t('common.search') }}</span>
       </button>
     </div>
 

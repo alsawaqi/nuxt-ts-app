@@ -20,6 +20,13 @@ const hasCopy = computed(() => Boolean(props.panel.title || props.panel.descript
     <StorefrontImage v-else :src="panel.image" :width="1920" :height="640" sizes="100vw xl:1600px"
       fallback="/images/industrial-motor.webp" :loading="eager ? 'eager' : 'lazy'"
       :fetchpriority="eager ? 'high' : 'auto'" class="absolute inset-0 size-full object-cover" alt="" />
+    <svg v-if="defaultImage && hasCopy" viewBox="0 0 900 300" class="isc-drawing"
+      fill="none" stroke="currentColor" aria-hidden="true" focusable="false">
+      <path d="M420 170H655 M507 42V270" stroke-dasharray="14 4 2 4" />
+      <circle cx="507" cy="170" r="48" stroke-dasharray="4 4" />
+      <path d="M507 63a107 107 0 0 0 0 214 M431 94l-27-27h-64 M428 255v41m391-46v46M417 288h413M825 21h64m-64 244h64M879 21v244" />
+      <path fill="currentColor" d="M428 288l9-3v6zM819 288l-9-3v6zM879 21l-3 9h6zM879 265l-3-9h6z" />
+    </svg>
     <div v-if="hasCopy" class="slide-copy">
       <h2 v-if="panel.title">{{ panel.title }}</h2>
       <p v-if="panel.description">{{ panel.description }}</p>

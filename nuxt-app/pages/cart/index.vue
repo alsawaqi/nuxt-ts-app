@@ -1154,13 +1154,13 @@ onBeforeUnmount(() => {
             <div class="delivery-choice">
               <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium"
                 :class="cart.deliveryMethod === 'ship' ? 'border-[#2f5fb6] bg-blue-50 text-[#234a92]' : 'border-gray-200'">
-                <input type="radio" value="ship" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
+                <input type="radio" name="delivery-method" value="ship" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
                 <TruckIcon class="size-6 shrink-0" aria-hidden="true" />
                 <span>{{ t('cart.shipToAddress') }}</span>
               </label>
               <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium"
                 :class="cart.deliveryMethod === 'pickup' ? 'border-[#2f5fb6] bg-blue-50 text-[#234a92]' : 'border-gray-200'">
-                <input type="radio" value="pickup" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
+                <input type="radio" name="delivery-method" value="pickup" v-model="cart.deliveryMethod" class="size-4 shrink-0 accent-[#2f5fb6]" />
                 <BuildingStorefrontIcon class="size-6 shrink-0" aria-hidden="true" />
                 <span>{{ t('cart.localPickup') }}</span>
               </label>

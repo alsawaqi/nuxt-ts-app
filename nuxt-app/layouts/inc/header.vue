@@ -165,7 +165,6 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
   }
   .store-brand { margin: 0; flex: none; }
   .store-brand img { height: clamp(2.75rem, 3.3vw, 4rem); }
-  .store-brand span { font-size: clamp(0.98rem, 1.12vw, 1.6rem); }
   .store-search { max-width: 94rem; }
   .store-search :deep(input) { font-size: var(--store-type, 0.95rem); }
   .store-search :deep(button) { min-width: clamp(3.5rem, 4vw, 5rem); }
