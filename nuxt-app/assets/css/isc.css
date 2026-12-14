@@ -30,14 +30,10 @@
 .isc-shop .store-services { background: white; border-color: #bdccdc; }
 .isc-shop .store-header { box-shadow: none; }
 .isc-shop .store-brand span {
-  font: italic 800 clamp(1.3rem,1.8vw,2rem)/1 var(--isc-face);
+  font: 700 clamp(1.05rem,1.25vw,1.4rem)/1.06 var(--isc-face);
   text-transform: uppercase;
-  border-color: var(--isc-edge);
-}
-.isc-shop .store-brand small {
-  font: 600 clamp(.67rem,.77vw,.9rem)/1.25 Arial,sans-serif;
-  margin-top: .28em;
   color: var(--isc-ink);
+  border-color: var(--isc-edge);
 }
 .isc-shop .store-menu > :is(a,button),
 .isc-shop .store-top :is(.store-action,.rounded-full):not(.absolute) { border-radius: 2px; }

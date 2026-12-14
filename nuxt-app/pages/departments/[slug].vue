@@ -222,7 +222,7 @@ useHead(() => {
   const title = categoryName(subsubdepartment.value) || t('common.products')
   const description = seoDescription(
     categoryText(subsubdepartment.value),
-    locale.value === 'ar' ? `تسوّق ${title} من مركز المستلزمات الصناعية في عُمان. قارن المواصفات والأسعار وتحقّق من التوفر.` : `Shop ${title} at ISC Depot in Oman. Compare specifications, prices and availability.`,
+    locale.value === 'ar' ? `تسوّق ${title} من مركز المستلزمات الصناعية في عُمان. قارن المواصفات والأسعار وتحقّق من التوفر.` : `Shop ${title} at ISC in Oman. Compare specifications, prices and availability.`,
   )
   const canonical = canonicalUrl(siteUrl.value, categoryPath.value)
   const image = assetUrl(
@@ -242,7 +242,7 @@ useHead(() => {
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: canonical },
-      { property: 'og:site_name', content: 'ISC Depot' },
+      { property: 'og:site_name', content: 'ISC' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
       ...socialImageMeta(siteUrl.value, locale.value, image, title),
       { name: 'twitter:card', content: 'summary_large_image' },

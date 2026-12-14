@@ -26,7 +26,7 @@ test('dot-only descriptions are replaced and translations are preserved', () => 
 
 test('product variants have distinct titles and descriptions, including Arabic', () => {
   const motor = sku => productPageMeta({ Product_Sku: sku }, 'Motor', '230V')
-  assert.equal(motor('001').title, 'Motor – 001 | ISC Depot')
+  assert.equal(motor('001').title, 'Motor – 001 | ISC')
   assert.notEqual(motor('001').description, motor('002').description)
   assert.match(productPageMeta({ Product_Code: 'P1' }, 'محرك', 'Motor', 'ar').description, /تسوّق محرك – P1/)
   assert.match(productPageMeta({ id: 52 }, 'Motor', '.').title, /52/)
@@ -50,7 +50,7 @@ test('store cards match locale, use absolute paths, and never override real prod
   const site = 'https://example.org'
   for (const lang of ['en', 'ar']) {
     const meta = socialImageMeta(site, lang)
-    assert.equal(meta[0].content, site + '/share-' + lang + '.jpg')
+    assert.equal(meta[0].content, site + '/share-' + lang + '.jpg?v=isc')
     assert.equal(meta.find(m => m.name === 'twitter:image').content, meta[0].content)
     assert.equal(meta.find(m => m.property === 'og:image:width').content, '1200')
   }
@@ -62,6 +62,8 @@ test('store cards match locale, use absolute paths, and never override real prod
 test('app and touch icons have the declared dimensions', () => {
   const read = path => readFileSync(new URL('../public/' + path, import.meta.url))
   const manifest = JSON.parse(read('site.webmanifest'))
+  assert.equal(manifest.name, 'Industrial Supplies Center LLC')
+  assert.equal(manifest.short_name, 'ISC')
   for (const {src, sizes} of [...manifest.icons, {src:'/apple-touch-icon.png',sizes:'180x180'}, {src:'/favicon-32.png',sizes:'32x32'}]) {
     const png = read(src.slice(1))
     assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), sizes)

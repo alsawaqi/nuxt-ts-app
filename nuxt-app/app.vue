@@ -7,11 +7,11 @@ const { locale } = useStorefrontLocale()
 useHead(() => {
   const page = privatePageMeta(route.path, locale.value)
   return {
-    title: page?.title || 'ISC Depot',
+    title: page?.title || 'ISC',
     meta: [
       { name: 'theme-color', content: '#2f5fb6' },
-      { name: 'application-name', content: 'ISC Depot' },
-      { name: 'apple-mobile-web-app-title', content: 'ISC Depot' },
+      { name: 'application-name', content: 'ISC' },
+      { name: 'apple-mobile-web-app-title', content: 'ISC' },
       ...(page ? [{ name: 'description', content: page.description }] : []),
     ],
     link: [

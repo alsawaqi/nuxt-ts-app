@@ -79,11 +79,10 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
         <component :is="mobileMenuOpen ? XMarkIcon : Bars3Icon" class="size-6" aria-hidden="true" />
       </button>
       <NuxtLink :to="localePath('/')" class="store-brand me-auto flex min-w-0 items-center gap-3" @click="mobileMenuOpen = false">
-        <img src="/logonew1.jpg" alt="ISC Depot, Industrial Supplies Center LLC" width="200" height="98"
+        <img src="/logonew1.jpg" alt="Industrial Supplies Center LLC" width="200" height="98"
           class="h-9 w-auto object-contain sm:h-11 lg:h-12" />
         <span aria-hidden="true" dir="ltr" class="hidden border-s border-slate-200 ps-3 text-start text-[15px] font-bold leading-tight sm:block">
-          ISC Depot
-          <small class="block text-[0.79em] font-medium text-slate-600">Industrial Supplies Center LLC</small>
+          Industrial Supplies<br>Center LLC
         </span>
       </NuxtLink>
       <div class="store-search relative order-last mt-1 w-full min-w-0 lg:order-none lg:mt-0 lg:flex-1" @focusin="mobileMenuOpen = false">

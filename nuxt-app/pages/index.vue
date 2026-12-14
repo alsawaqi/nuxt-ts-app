@@ -98,7 +98,7 @@ useHead(() => {
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: canonical },
-      { property: 'og:site_name', content: 'ISC Depot' },
+      { property: 'og:site_name', content: 'ISC' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
       ...socialImageMeta(siteUrl.value, locale.value),
       { name: 'twitter:card', content: 'summary_large_image' },

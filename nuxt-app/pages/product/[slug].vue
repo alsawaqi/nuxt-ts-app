@@ -272,7 +272,7 @@ useHead(() => {
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'product' },
       { property: 'og:url', content: canonical },
-      { property: 'og:site_name', content: 'ISC Depot' },
+      { property: 'og:site_name', content: 'ISC' },
       { property: 'og:locale', content: openGraphLocale(locale.value) },
       ...socialImageMeta(siteUrl.value, locale.value, image, name),
       { property: 'product:price:amount', content: productFinalPrice.value.toFixed(3) },

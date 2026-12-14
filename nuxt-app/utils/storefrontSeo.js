@@ -186,7 +186,7 @@ export const organizationJsonLd = ({
     '@type': 'Organization',
     '@id': `${url}#organization`,
     name: compact(name),
-    alternateName: 'ISC Depot',
+    alternateName: 'ISC',
     url,
     logo: assetUrl(siteUrl, logoPath),
   }
@@ -199,7 +199,7 @@ export const organizationJsonLd = ({
 
 export const websiteJsonLd = ({
   siteUrl = '',
-  name = 'ISC Depot',
+  name = 'ISC',
   language = ['en', 'ar'],
 } = {}) => {
   const url = canonicalUrl(siteUrl, '/')
@@ -274,13 +274,13 @@ export const collectionPageJsonLd = ({
   },
 })
 
-export const seoTitle = (title, suffix = 'ISC Depot') => {
+export const seoTitle = (title, suffix = 'ISC') => {
   const cleanTitle = compact(title)
 
   return cleanTitle ? `${cleanTitle} | ${suffix}` : suffix
 }
 
-export const seoDescription = (description, fallback = 'Industrial supplies, tools, parts, and equipment from ISC Depot.') => {
+export const seoDescription = (description, fallback = 'Industrial supplies, tools, parts, and equipment from ISC.') => {
   const value = compact(description)
   const text = /[\p{L}\p{N}]/u.test(value) ? value : compact(fallback)
 
@@ -316,8 +316,8 @@ const privatePages = new Map([
   ['/cart', ['Shopping Cart', 'Review your items, delivery options and total before checkout.', 'سلة التسوق', 'راجع المنتجات وخيارات التوصيل والمجموع قبل إتمام الطلب.']],
   ['/cart/checkout', ['Checkout', 'Confirm your order and choose a payment method.', 'إتمام الطلب', 'راجع طلبك واختر طريقة الدفع.']],
   ['/account', ['My Account', 'Manage your account, orders and saved addresses.', 'حسابي', 'إدارة حسابك وطلباتك وعناوينك المحفوظة.']],
-  ['/login', ['Sign In', 'Sign in to manage your ISC Depot orders and account.', 'تسجيل الدخول', 'سجّل الدخول لإدارة طلباتك وحسابك.']],
-  ['/register', ['Create an Account', 'Create an ISC Depot account to place and track orders.', 'إنشاء حساب', 'أنشئ حسابًا لتقديم طلباتك ومتابعتها.']],
+  ['/login', ['Sign In', 'Sign in to manage your orders and account.', 'تسجيل الدخول', 'سجّل الدخول لإدارة طلباتك وحسابك.']],
+  ['/register', ['Create an Account', 'Create an account to place and track orders.', 'إنشاء حساب', 'أنشئ حسابًا لتقديم طلباتك ومتابعتها.']],
   ['/forgot-password', ['Forgot Password', 'Request a password reset link for your account.', 'نسيت كلمة المرور', 'اطلب رابطًا لإعادة تعيين كلمة المرور.']],
   ['/reset-password', ['Reset Password', 'Set a new account password.', 'إعادة تعيين كلمة المرور', 'اختر كلمة مرور جديدة لحسابك.']],
   ['/already-verified', ['Email Already Verified', 'Your email address is already verified.', 'البريد الإلكتروني مؤكد مسبقًا', 'تم تأكيد عنوان بريدك الإلكتروني مسبقًا.']],
@@ -340,7 +340,7 @@ export function productPageMeta(product, name, text, locale = 'en') {
   const details = seoDescription(text, '')
   const fallback = arabic
     ? `تسوّق ${label} من مركز المستلزمات الصناعية في عُمان. اطّلع على المواصفات والسعر والتوفر.`
-    : `Shop ${label} at ISC Depot in Oman. View specifications, price and availability.`
+    : `Shop ${label} at ISC in Oman. View specifications, price and availability.`
   const description = details && (!arabic || /\p{Script=Arabic}/u.test(details))
     ? seoDescription(`${label} — ${details}`)
     : seoDescription(fallback)
@@ -348,11 +348,11 @@ export function productPageMeta(product, name, text, locale = 'en') {
 }
 
 export function socialImageMeta(siteUrl, locale, photo, label) {
-  const cover = canonicalUrl(siteUrl, locale === 'ar' ? '/share-ar.jpg' : '/share-en.jpg')
+  const cover = canonicalUrl(siteUrl, locale === 'ar' ? '/share-ar.jpg' : '/share-en.jpg') + '?v=isc'
   const url = photo || cover
   const alt = photo ? label : locale === 'ar'
-    ? 'المستلزمات الصناعية والأدوات في عُمان | ISC Depot'
-    : 'Industrial supplies and tools in Oman | ISC Depot'
+    ? 'المستلزمات الصناعية والأدوات في عُمان | ISC'
+    : 'Industrial supplies and tools in Oman | ISC'
   return [
     { property: 'og:image', content: url },
     { property: 'og:image:alt', content: alt },

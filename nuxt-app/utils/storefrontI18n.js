@@ -202,7 +202,7 @@ export const messages = {
     'footer.privacy': 'Privacy Policy',
     'footer.faq': 'FAQ',
     'footer.sitemap': 'Sitemap',
-    'footer.rights': '© {year} ISC Depot. All rights reserved.',
+    'footer.rights': '© {year} Industrial Supplies Center LLC. All rights reserved.',
 
     'cart.title': 'Shopping Cart',
     'cart.yourCart': 'Your Cart',
@@ -813,7 +813,7 @@ export const messages = {
     'footer.privacy': 'سياسة الخصوصية',
     'footer.faq': 'الأسئلة الشائعة',
     'footer.sitemap': 'خريطة الموقع',
-    'footer.rights': '© {year} ISC Depot. جميع الحقوق محفوظة.',
+    'footer.rights': '© {year} Industrial Supplies Center LLC. جميع الحقوق محفوظة.',
 
     'cart.title': 'سلة التسوق',
     'cart.yourCart': 'سلتك',
