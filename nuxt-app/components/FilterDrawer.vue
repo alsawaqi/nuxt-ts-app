@@ -66,7 +66,7 @@ const closeLabel = computed(() => t('common.close'))
         </svg>
       </button>
     </div>
-    <div class="filter-body"><slot :close="close" /></div>
+    <div class="filter-body"><slot name="top" /><slot :close="close" /></div>
     <div v-if="props.live" class="filter-actions">
       <button type="button" @click="$emit('clear')">{{ t('common.clearAll') }}</button>
       <button type="button" class="filter-done" @click="close">{{ t('listing.showResults') }}</button>

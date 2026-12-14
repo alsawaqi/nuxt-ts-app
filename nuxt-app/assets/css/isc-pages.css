@@ -249,6 +249,9 @@
 }
 .isc-shop .part-sections h2:dir(ltr) { font-size: clamp(1.3rem,1.5vw,1.8rem); }
 @media (max-width: 63.99rem) {
+  .isc-shop .listing-page .results-controls > div:first-child:not(:last-child) { display:none; }
+  .isc-shop .listing-page .results-controls > div:last-child { border:0; padding:0; }
+  .isc-shop .listing-page .results-controls { padding-block:.55rem; border-top:0; }
   .isc-shop .account-layout { gap: .8rem; }
   .isc-shop .account-layout nav select:not([multiple]) {
     border-inline-start: 4px solid var(--isc-blue);
