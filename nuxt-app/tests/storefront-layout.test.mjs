@@ -9,8 +9,16 @@ test('shared layouts keep routed content in a stable flex item before the footer
     const layout = await source(path)
 
     assert.match(layout, /min-h-screen flex flex-col/)
-    assert.match(layout, /<div class="flex-1">\s*<slot\s*\/>\s*<\/div>\s*<Footer\s*\/>/)
+    assert.match(layout, /<div [^>]*class="flex-1">\s*<slot\s*\/>\s*<\/div>\s*<Footer\s*\/>/)
   }
+})
+
+test('the storefront can bypass sticky navigation without replacing the catalogue hash', async () => {
+  const layout = await source('layouts/layouts.vue')
+  assert.match(layout, /href="#store-content" @click.prevent="skipToContent".*nav\.skip/)
+  assert.match(layout, /content\.value\?\.focus\(/)
+  assert.match(layout, /id="store-content" ref="content" tabindex="-1"/)
+  assert.ok(layout.indexOf('href="#store-content"') < layout.indexOf('<Header'))
 })
 
 test('storefront grid track lists use Tailwind arbitrary-value spaces', async () => {

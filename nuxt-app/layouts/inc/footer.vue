@@ -4,15 +4,23 @@ const currentYear = new Date().getFullYear()
 </script>
 
 <template>
-  <footer class="bg-[#101f39] text-sm text-slate-200">
+  <footer class="store-footer bg-[#101f39] text-sm text-slate-200">
     <div class="store-frame py-8">
-      <div class="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="sm:col-span-2">
+      <div class="footer-columns grid gap-7 sm:grid-cols-3">
+        <div class="footer-brand sm:col-span-3">
           <NuxtLink :to="localePath('/')" class="inline-flex items-center gap-3 font-semibold text-white">
             <img src="/logonew1.jpg" width="84" height="42" alt="ISC" class="rounded bg-white p-1" loading="lazy" />
             Industrial Supplies Center LLC
           </NuxtLink>
           <StoreServiceMarks class="mt-5" />
+        </div>
+        <div>
+          <h3 class="mb-2 font-semibold text-white">{{ t('footer.productsServices') }}</h3>
+          <ul>
+            <li><NuxtLink aria-current-value="false" :to="{ path: localePath('/'), query: { section: 'categories' }, hash: '#categories' }">{{ t('home.departments') }}</NuxtLink></li>
+            <li><NuxtLink aria-current-value="false" :to="{ path: localePath('/'), query: { section: 'brand' } }">{{ t('nav.brands') }}</NuxtLink></li>
+            <li><NuxtLink to="/cart">{{ t('nav.cart') }}</NuxtLink></li>
+          </ul>
         </div>
         <div>
           <h3 class="mb-2 font-semibold text-white">{{ t('footer.orderSupport') }}</h3>
@@ -46,6 +54,20 @@ const currentYear = new Date().getFullYear()
 </template>
 
 <style scoped>
-li a, nav a { display: inline-block; padding-block: 0.5rem; }
+@media (max-width: 39.99rem) {
+  .footer-columns { gap: 1.25rem; }
+  ul { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+  h3 { margin-bottom: 0; }
+}
+@media (min-width: 64rem) {
+  .footer-columns { grid-template-columns: minmax(0,1.7fr) repeat(3, minmax(0,1fr)); }
+  .footer-brand { grid-column: auto; }
+}
+.store-footer { border-block-start: 4px solid #2059bf; }
+h3 { display: flex; align-items: center; gap: .625rem; }
+h3::before { content: ""; width: 1rem; height: 3px; background: #76acff; }
+h3:dir(ltr) { font: 700 1.15rem/1.25 var(--isc-face, sans-serif); letter-spacing: .035em; text-transform: uppercase; }
+li a, nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+a:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 a:hover { text-decoration: underline; text-underline-offset: 4px; color: white; }
 </style>

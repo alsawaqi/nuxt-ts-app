@@ -31,6 +31,7 @@ export const messages = {
     'common.items': '{count} items',
     'common.item': '{count} item',
 
+    'nav.skip': 'Skip to content',
     'nav.menu': 'Menu',
     'home.loadError': 'Could not load categories. Please try again.',
     'home.intro': 'Industrial supplies in Oman',
@@ -642,6 +643,7 @@ export const messages = {
     'common.items': '{count} عناصر',
     'common.item': 'عنصر واحد',
 
+    'nav.skip': 'تخطَّ إلى المحتوى',
     'nav.menu': 'القائمة',
     'home.loadError': 'تعذر تحميل الفئات. يرجى المحاولة مرة أخرى.',
     'home.intro': 'المستلزمات الصناعية في عُمان',

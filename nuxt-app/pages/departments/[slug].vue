@@ -790,7 +790,7 @@ onBeforeUnmount(() => {
                   <span>({{ formatRatingSummary(row.review_summary).count }})</span>
                 </div>
               </div>
-              <div class="px-4 pb-4">
+              <div class="tile-pricing px-4 pb-4">
                 <div class="flex flex-wrap items-baseline gap-x-2 tabular-nums">
                   <span class="text-lg font-bold text-[#2f5fb6]">
                     {{ Number(row.final_price ?? row.price ?? 0).toFixed(3) }} {{ t('common.omr') }}

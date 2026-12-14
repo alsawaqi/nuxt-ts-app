@@ -111,7 +111,6 @@ useHead(() => {
               :to="localePath(`/policies/${item.slug}`)"
               class="rounded-lg border px-4 py-3 text-sm font-semibold"
               :aria-current="item.slug === slug ? 'page' : undefined"
-              :class="item.slug === slug ? 'border-cyan-500 bg-cyan-50 text-cyan-700' : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-300'"
             >
               {{ field(item, 'title') }}
             </NuxtLink>
@@ -129,6 +128,18 @@ useHead(() => {
   align-items: start;
   grid-template-columns: minmax(0, 1fr);
 }
+.support-links a {
+  border-color: var(--isc-edge);
+  color: var(--isc-ink);
+  background: white;
+}
+.support-links a:hover { border-color: var(--isc-blue); }
+.support-links a[aria-current="page"] {
+  border-inline-start: 4px solid var(--isc-blue);
+  background: #e7f0ff;
+  color: #163f81;
+}
+.support-intro > p:first-child { color: var(--isc-blue); }
 .support-sections { align-items: stretch; }
 .support-sections section { padding: var(--panel-pad); }
 .support-sections p { max-width: 74ch; line-height: 1.7; }

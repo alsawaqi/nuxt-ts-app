@@ -112,7 +112,7 @@ const submit = async () => {
   <main class="store-frame store-page">
     <div class="contact-layout">
       <div>
-        <span class="inline-flex items-center gap-2 text-xs font-medium text-sky-700 bg-sky-50 ring-1 ring-sky-100 px-2.5 py-1 rounded-full">
+        <span class="text-sm font-semibold text-[#2059bf]">
           {{ contactCopy.eyebrow }}
         </span>
         <h1 class="mt-3 text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
@@ -342,12 +342,18 @@ const submit = async () => {
 .info-card, .faq {
   background: white;
   padding: var(--panel-pad);
-  border: 1px solid #dbe2ed;
-  border-radius: 0.875rem;
+  border: 1px solid var(--isc-edge);
+  border-radius: 3px;
+  box-shadow: var(--isc-shadow);
 }
 .info-title, .faq summary { font-weight: 700; color: #10223e; }
 .info-body, .faq p { margin-block-start: 0.5rem; color: #475569; }
-.faq summary { cursor: pointer; }
+.info-card { border-inline-start: 3px solid #6286b3; }
+.faq { padding-block: 0; }
+.faq summary { cursor: pointer; padding-block: 1.1rem; }
+.faq summary::marker { color: var(--isc-blue); }
+.faq[open] { border-color: #6286b3; }
+.faq p { margin-top: 0; padding-block-end: 1.1rem; max-width: 74ch; line-height: 1.7; }
 @media (min-width: 64rem) {
   .contact-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .contact-location { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }

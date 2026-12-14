@@ -3,6 +3,12 @@
   position: relative;
   background: white;
 }
+.isc-shop .product-page .part-info h1 {
+  text-wrap: pretty;
+  color: var(--isc-ink);
+  line-height: 1.16;
+}
+.isc-shop .product-page .part-info h1::before { display: none; }
 .isc-shop .product-stage::after {
   content: "";
   position: absolute;
@@ -37,19 +43,19 @@
   margin-inline-start: .25rem;
 }
 .isc-shop .part-properties {
-  border-block: 1px solid var(--isc-edge);
+  border: 1px solid var(--isc-edge);
   font-size: .9rem;
   font-variant-numeric: tabular-nums;
 }
 .isc-shop .part-properties > div {
   display: grid;
-  grid-template-columns: 44% 1fr;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
   background: white;
   align-items: stretch;
 }
 .isc-shop .part-properties > div + div { border-block-start: 1px solid #d6e0ea; }
 .isc-shop .part-properties :is(dt,dd) { padding: .65rem .8rem; }
-.isc-shop .part-properties dt { background: var(--isc-steel); }
+.isc-shop .part-properties dt { background: #f2f6fa; color: #3c526c; }
 .isc-shop .part-properties dd { font-weight: 650; }
 .isc-shop .part-price, .isc-shop .member-banner {
   background:
@@ -60,7 +66,7 @@
 }
 .isc-shop .part-price {
   border-inline-start: 4px solid #649dff;
-  clip-path: var(--isc-cut);
+  border-radius: 3px;
   overflow-wrap: anywhere;
 }
 .isc-shop .part-price > div:nth-child(2) { color: white; font-size: clamp(1.65rem,2.1vw,2.3rem); line-height: 1.2; }
@@ -128,7 +134,14 @@
   overflow-wrap: anywhere;
   border-block-start: 1px solid #d5dfec;
 }
-.isc-shop .tile-details h2 { flex: 1; }
+.isc-shop .tile-details h2 { flex: 1; color: var(--isc-ink); text-wrap: pretty; }
+.isc-shop .tile-pricing { background: #f5f8fc; padding-block: .85rem; border-block-start: 1px solid #dce5ef; }
+.isc-shop .tile-pricing .tabular-nums { overflow-wrap: anywhere; }
+.isc-shop .tile-pricing .tabular-nums > span { color: #174a99; font-size: 1.2rem; }
+.isc-shop .tile-pricing > div:last-child { margin-top: .5rem; padding-top: .5rem; border-color: var(--isc-edge); }
+.isc-shop .listing-page .results-controls { border-top: 3px solid #577da9; }
+.isc-shop .listing-page .filter-choice { min-height: 2.75rem; }
+.isc-shop .listing-page table tbody tr:hover { background-color: #eff6ff; }
 .isc-shop .tile-details p { color: var(--isc-blue); font-weight: 700; }
 .isc-shop .listing-page table thead { background: var(--isc-ink); color: white; }
 
@@ -165,6 +178,8 @@
   border-inline-start: 4px solid transparent;
   min-height: 3.25rem;
 }
+.isc-shop .account-menu button:not([aria-current]):hover { background: #f0f5fb; color: var(--isc-blue); }
+.isc-shop .account-menu button[aria-current] svg { stroke-width: 2; }
 .isc-shop .account-menu button[aria-current] {
   background: #e5efff;
   border-inline-start-color: var(--isc-blue);
@@ -173,10 +188,8 @@
 .isc-shop .account-menu button:focus-visible { outline: 2px solid var(--isc-blue); outline-offset: -3px; }
 .isc-shop .account-work { overflow-wrap: anywhere; }
 .isc-shop .account-heading {
-  padding: .85rem 1rem;
-  border: 1px solid var(--isc-edge);
-  border-inline-start: 4px solid var(--isc-blue);
-  background: white;
+  padding-block: .4rem .85rem;
+  border-block-end: 1px solid var(--isc-edge);
   color: var(--isc-ink);
 }
 .isc-shop .account-heading .text-slate-500 { color: #4b6078; font-size: .875rem; }
@@ -196,7 +209,7 @@
 }
 .isc-shop .account-work .account-records { font-variant-numeric: tabular-nums; }
 .isc-shop .account-work .account-records thead { background: var(--isc-ink); color: white; }
-.isc-shop .account-work .account-records tbody tr:focus-within { background: #eef5ff; }
+.isc-shop .account-work .account-records tbody tr:is(:focus-within,:hover) { background: #eef5ff; }
 .isc-shop .account-work :is(.address-card,.saved-part) { border-block-start: 3px solid #758ca7; }
 .isc-shop .account-work [role=dialog] { border-radius: 2px; border-block-start: 4px solid var(--isc-blue); }
 .isc-shop .account-work button:not(.rounded-full),
@@ -252,10 +265,14 @@
     border-top: 0;
   }
   .isc-shop .account-layout { gap: .8rem; }
-  .isc-shop .account-layout nav select { border-inline-start: 4px solid var(--isc-blue); }
+  .isc-shop .account-layout nav select:not([multiple]) {
+    border-inline-start: 4px solid var(--isc-blue);
+    min-height: 3rem;
+    font-weight: 650;
+  }
 }
 @media (max-width: 39.99rem) {
   .isc-shop .member-banner > div:last-child { width: 100%; justify-content: space-between; }
-  .isc-shop .account-heading { padding: .75rem; }
+  .isc-shop .account-heading { padding-block: .25rem .75rem; }
   .isc-shop .part-reference { column-gap: .6rem; }
 }

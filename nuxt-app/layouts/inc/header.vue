@@ -18,6 +18,14 @@ const { t, localePath } = useStorefrontLocale()
 const route = useRoute()
 const publicPath = computed(() => stripLocalePrefix(route.path))
 
+// These links share a route record. Vue Router does not distinguish their query strings.
+const homeTab = computed(() => {
+  if (publicPath.value !== '/') return null
+  if (route.query.section === 'brand') return 'brand'
+  if (route.query.section === 'categories' || route.query.deptId) return 'categories'
+  return 'home'
+})
+
 const logout = async () => {
   await userStore.logout()
 }
@@ -99,7 +107,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
           <UserPlusIcon class="size-[22px]" aria-hidden="true" />
           {{ t('nav.register') }}
         </NuxtLink>
-        <NuxtLink to="/cart" class="store-action relative" :aria-label="t('nav.cart') + ' (' + cart.totalItems + ')'">
+        <NuxtLink to="/cart" class="store-action store-cart relative" :aria-label="t('nav.cart') + ' (' + cart.totalItems + ')'">
           <ShoppingCartIcon class="size-6" aria-hidden="true" />
           <span class="hidden sm:inline">{{ t('nav.cart') }}</span>
           <span v-if="cart.totalItems" class="absolute -top-0.5 end-0 min-w-5 rounded-full bg-[#2f5fb6] px-1 text-center text-xs leading-5 text-white sm:static">
@@ -116,11 +124,12 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
       <nav id="store-menu" ref="menu" :aria-label="t('nav.menu')" @focusout="closeOnExit"
         @click="mobileMenuOpen = false"
         class="store-menu store-frame flex max-h-[calc(100dvh-7.5rem)] flex-col gap-1 overflow-auto py-3 text-sm font-semibold lg:max-h-none lg:flex-row lg:items-center lg:gap-3 lg:overflow-visible lg:py-0">
-        <NuxtLink :to="homeSection('categories')" class="store-categories">
+        <NuxtLink :to="homeSection('categories')" class="store-categories"
+          :aria-current-value="homeTab === 'categories' ? 'page' : 'false'">
           <Squares2X2Icon class="size-5" aria-hidden="true" />{{ t('home.departments') }}
         </NuxtLink>
-        <NuxtLink :to="localePath('/')"><HomeIcon class="size-5" aria-hidden="true" />{{ t('nav.home') }}</NuxtLink>
-        <NuxtLink :to="homeSection('brand')" :class="{ selected: publicPath === '/' && route.query.section === 'brand' }">
+        <NuxtLink :to="localePath('/')" :aria-current-value="homeTab === 'home' ? 'page' : 'false'"><HomeIcon class="size-5" aria-hidden="true" />{{ t('nav.home') }}</NuxtLink>
+        <NuxtLink :to="homeSection('brand')" :aria-current-value="homeTab === 'brand' ? 'page' : 'false'">
           <TagIcon class="size-5" aria-hidden="true" />{{ t('nav.brands') }}
         </NuxtLink>
         <NuxtLink :to="localePath('/contact')"><EnvelopeIcon class="size-5" aria-hidden="true" />{{ t('nav.contact') }}</NuxtLink>
@@ -151,7 +160,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
   border-radius: 0.5rem;
 }
 .store-action { justify-content: center; min-width: 44px; padding-inline: 0.25rem; font-size: 0.875rem; font-weight: 600; }
-.store-action:hover, .store-menu > :is(a,button):hover, .store-menu > .selected { color: #2453a3; background: #eff5ff; }
+.store-action:hover, .store-menu > :is(a,button):hover, .store-menu > [aria-current="page"]:not(.store-categories) { color: #2453a3; background: #eff5ff; }
 .store-menu > .store-categories { color: white; background: #2f5fb6; }
 .store-menu > .store-categories:hover { color: white; background: #244c94; }
 .store-utilities .store-register { display: none; }
@@ -184,7 +193,7 @@ watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
   }
   .store-menu > .store-phone { padding-inline-end: 0; }
 
-  .store-menu > :is(a,button):hover, .store-menu > .selected { background: #1c3d68; color: white; }
+  .store-menu > :is(a,button):hover, .store-menu > [aria-current="page"]:not(.store-categories) { background: #1c3d68; color: white; }
   .store-menu > .store-categories { background: #205cc5; }
   .store-menu > .store-categories:hover { background: #174ba6; }
   .store-menu > .store-phone:hover { background: none; text-decoration: underline; }
