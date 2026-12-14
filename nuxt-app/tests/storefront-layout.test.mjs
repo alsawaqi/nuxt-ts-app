@@ -138,7 +138,12 @@ test('access pages share a form-first layout and localized store navigation', as
 test('catalogue refinements and product identification survive layout changes', async () => {
   const listing = await source('pages/departments/[slug].vue')
   assert.match(listing, /:src="cartPhotoSource\(row, config.public.uploadsUrl\)"/)
-  assert.match(listing, /aria-controls="product-filters"/)
+  const drawer = await source('components/FilterDrawer.vue')
+  assert.match(listing, /<FilterDrawer panel-id="product-filter-drawer"/)
+  assert.match(drawer, /:aria-controls="panelId"/)
+  assert.match(drawer, /showModal\(\)/)
+  assert.match(drawer, /:dir\(rtl\).*--start:100%/)
+  assert.match(drawer, /prefers-reduced-motion:reduce/)
   assert.match(listing, /listing.selectedCount', \{ count: refinementCount.value \}/)
   const product = await source('pages/product/[slug].vue')
   assert.match(product, /<bdi dir="ltr">{{ product.Product_Sku \|\| product.Product_Code }}<\/bdi>/)

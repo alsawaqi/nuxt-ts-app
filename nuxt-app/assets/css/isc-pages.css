@@ -249,21 +249,6 @@
 }
 .isc-shop .part-sections h2:dir(ltr) { font-size: clamp(1.3rem,1.5vw,1.8rem); }
 @media (max-width: 63.99rem) {
-  .isc-shop .product-refine {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-  }
-  .isc-shop .product-refine .mobile-filter-reset {
-    color: white;
-    border-inline-start: 1px solid #6984a5;
-    background: var(--isc-ink);
-    min-height: 2.75rem;
-  }
-  .isc-shop .product-refine #product-filters {
-    grid-column: 1 / -1;
-    margin-top: 0;
-    border-top: 0;
-  }
   .isc-shop .account-layout { gap: .8rem; }
   .isc-shop .account-layout nav select:not([multiple]) {
     border-inline-start: 4px solid var(--isc-blue);

@@ -15,14 +15,6 @@ const { $axios, $r2Url } = useNuxtApp()
 const config = useRuntimeConfig()
 const { t, isArabic, locale, localePath, categoryName, categoryText, productName } = useStorefrontLocale()
 
-const showFilters = ref(false)
-const filtersToggle = ref<HTMLButtonElement | null>(null)
-
-function closeFilters() {
-  if (!showFilters.value || !filtersToggle.value?.offsetWidth) return
-  showFilters.value = false
-  filtersToggle.value.focus()
-}
 const route = useRoute();
 const slug = computed(() => String(route.params.slug || ''))
 
@@ -191,7 +183,7 @@ const priceMin = ref(0)
 const priceMax = ref(0)
 const priceFilterActive = ref(false)
 const filterToggleLabel = computed(() => {
-  const action = showFilters.value ? t('listing.closeFilters') : t('listing.openFilters')
+  const action = t('listing.openFilters')
   if (!refinementCount.value) return action
   return action + ', ' + t('listing.selectedCount', { count: refinementCount.value })
 })
@@ -543,26 +535,11 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6">
-      <div class="product-refine min-w-0 scroll-mt-36 lg:sticky" @keydown.esc="closeFilters">
-        <button ref="filtersToggle" type="button" @click="showFilters = !showFilters"
-          class="flex min-h-11 w-full scroll-mt-36 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-[#2f5fb6] lg:hidden"
-          :aria-label="filterToggleLabel"
-          :aria-expanded="showFilters" aria-controls="product-filters">
-          <span class="flex items-center gap-2">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="size-5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v6l-4 2v-8z" />
-            </svg>
-            {{ t('listing.filters') }}
-            <span v-if="refinementCount" class="refinement-count">{{ refinementCount }}</span>
-          </span>
-          <span>{{ showFilters ? t('common.close') : '+' }}</span>
-        </button>
-        <button v-if="showFilters" type="button" class="mobile-filter-reset px-4 text-sm font-medium lg:hidden"
-          @click="clearAllFilters">
-          {{ t('common.clearAll') }}
-        </button>
-        <aside id="product-filters" :aria-label="t('listing.filters')" :class="{ hidden: !showFilters }"
-          class="mt-2 rounded-xl border border-slate-200 bg-white lg:mt-0 lg:flex lg:flex-col">
+      <div class="product-refine min-w-0 scroll-mt-36 lg:sticky">
+        <FilterDrawer panel-id="product-filter-drawer" :label="filterToggleLabel" :count="refinementCount"
+          live @clear="clearAllFilters">
+        <aside id="product-filters" :aria-label="t('listing.filters')"
+          class="bg-white lg:rounded-xl lg:border lg:border-slate-200 lg:flex lg:flex-col">
           <div class="hidden shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-2 lg:flex">
             <h2 class="flex items-center gap-2 font-bold">
               <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -576,7 +553,7 @@ onBeforeUnmount(() => {
               {{ t('common.clearAll') }}
             </button>
           </div>
-          <div class="max-h-[55dvh] overflow-auto overscroll-contain p-3 lg:min-h-0 lg:max-h-none">
+          <div class="p-3 lg:overflow-auto lg:overscroll-contain lg:min-h-0">
             <div v-if="isloadingsubsubdepartments" role="status" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
               {{ t('listing.loadingFilters') }}
             </div>
@@ -714,6 +691,7 @@ onBeforeUnmount(() => {
 
           </div>
         </aside>
+        </FilterDrawer>
       </div>
       <div class="min-w-0 space-y-4">
         <div class="results-controls rounded-xl border border-slate-200 bg-white p-3 sm:p-4">

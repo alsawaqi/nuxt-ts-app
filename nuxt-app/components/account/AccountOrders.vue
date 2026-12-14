@@ -613,8 +613,9 @@ const deliveryLabel = (type?: string | null) => ({
     </template>
 
     <template v-else>
+      <FilterDrawer panel-id="order-filter-drawer" :count="Object.values(filters).filter(Boolean).length" v-slot="{ close }">
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <form @submit.prevent="applyFilters" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_10rem_10rem_minmax(0,1fr)_auto]">
+        <form @submit.prevent="applyFilters(); close()" class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_10rem_10rem_minmax(0,1fr)_auto]">
           <div class="min-w-0">
             <label for="order-q" class="mb-1 block text-xs font-medium text-slate-600">{{ t('orders.searchOrder') }}</label>
             <input id="order-q" v-model.trim="filters.q" type="text" :placeholder="t('orders.searchPlaceholder')"
@@ -656,6 +657,7 @@ const deliveryLabel = (type?: string | null) => ({
           </div>
         </form>
       </div>
+      </FilterDrawer>
 
       <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-3">
