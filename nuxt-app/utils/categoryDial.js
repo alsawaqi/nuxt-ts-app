@@ -8,6 +8,16 @@ export function dialWindow(total, page) {
   return { pages, start, end: start + size + Number(current < extra) }
 }
 
+// Resolve the remembered ID against the current filtered ordering.
+export function dialSelection(items, id) {
+  const index = items.findIndex(item => item.id === id)
+  if (index < 0) return { page: 0, selected: 0 }
+  for (let page = 0; ; page++) {
+    const { start, end } = dialWindow(items.length, page)
+    if (index < end) return { page, selected: index - start }
+  }
+}
+
 // The dial is centred at the origin. Start at twelve o'clock in either language.
 function point(radius, degrees) {
   const radians = degrees * Math.PI / 180

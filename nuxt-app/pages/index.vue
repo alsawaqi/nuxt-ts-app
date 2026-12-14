@@ -279,9 +279,19 @@ const categoryItems = computed(() => {
   return levelItems.value.filter(item => getItemName(item).toLowerCase().includes(query))
 })
 
+const lastDialChoice = new Map<string, string | number>()
 const branchGrid = ref<HTMLElement>()
 const warmed = new Set<number>()
-watch(levelPath, () => warmed.clear())
+watch(levelPath, () => {
+  warmed.clear()
+  if (viewMode.value !== 'pie' || typeof window === 'undefined') return
+  // Branch navigation changes the query on the same page. Keep the next dial
+  // in view even when the previous link was at the bottom of a long index.
+  const directory = document.getElementById('categories')
+  if (!directory) return
+  const header = document.querySelector('.store-header')?.getBoundingClientRect().bottom || 0
+  window.scrollTo({ top: Math.max(0, window.scrollY + directory.getBoundingClientRect().top - header - 12), behavior: 'instant' })
+}, { flush: 'post' })
 watch([branchGrid, categoryItems, activePieLevel], ([grid, , level], _, onCleanup) => {
   if (!grid || level === 'subSubDepartment') return
   const load = level === 'department' ? subcategories : subSubcategories
@@ -433,6 +443,7 @@ const crumbs = computed(() => {
       <p v-else-if="!categoryItems.length" class="py-12 text-center text-slate-600">{{ pieEmptyMessage }}</p>
       <CategoryDial v-else-if="viewMode === 'pie'" :key="levelPath" :items="slices"
         :level="activePieLevelLabel" :action="selectedPieActionLabel"
+        :initial-id="lastDialChoice.get(levelPath)" @select="lastDialChoice.set(levelPath, $event)"
         @prepare="prepareBranch(categoryItems[$event])" @cancel="cancelIntent" />
 
       <div v-else ref="branchGrid" :class="viewMode === 'grid' ? 'directory-grid' : 'directory-list'">

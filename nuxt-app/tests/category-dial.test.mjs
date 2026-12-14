@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dialWindow, dialSegment } from '../utils/categoryDial.js'
+import { dialWindow, dialSegment, dialSelection } from '../utils/categoryDial.js'
 
 test('every category is reachable exactly once with balanced groups of at most eight', () => {
   for (let total = 0; total <= 500; total++) {
@@ -31,4 +31,14 @@ test('the ring mirrors numbers in Arabic and remains complete for a single match
       assert.doesNotMatch(ar.arc, /NaN|Infinity/)
     }
   }
+})
+
+test('returning to a category restores its group and selection by ID, even after filtering', () => {
+  const items = Array.from({ length: 36 }, (_, index) => ({ id: String(index + 1) }))
+  for (const [index, item] of items.entries()) {
+    const { page, selected } = dialSelection(items, item.id)
+    assert.equal(dialWindow(items.length, page).start + selected, index)
+  }
+  assert.deepEqual(dialSelection(items.slice(28), '35'), { page: 0, selected: 6 })
+  assert.deepEqual(dialSelection(items.slice(0, 2), '35'), { page: 0, selected: 0 })
 })

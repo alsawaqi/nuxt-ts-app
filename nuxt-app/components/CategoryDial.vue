@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
-import { dialSegment, dialWindow } from '~/utils/categoryDial.js'
+import { dialSegment, dialSelection, dialWindow } from '~/utils/categoryDial.js'
 
 type Category = {
   id: string | number
@@ -12,11 +12,12 @@ type Category = {
   to: RouteLocationRaw | null
 }
 
-const props = defineProps<{ items: Category[], level: string, action: string }>()
-const emit = defineEmits<{ prepare: [index: number], cancel: [] }>()
+const props = defineProps<{ items: Category[], level: string, action: string, initialId?: Category['id'] }>()
+const emit = defineEmits<{ prepare: [index: number], cancel: [], select: [id: Category['id']] }>()
 const { t, isArabic } = useStorefrontLocale()
-const page = ref(0)
-const selected = ref(0)
+const initial = dialSelection(props.items, props.initialId)
+const page = ref(initial.page)
+const selected = ref(initial.selected)
 const ring = ref<SVGSVGElement>()
 const group = computed(() => dialWindow(props.items.length, page.value))
 const entries = computed(() => props.items.slice(group.value.start, group.value.end))
@@ -32,12 +33,16 @@ function changePage(value: number) {
   emit('cancel')
   selected.value = 0
   page.value = value
+  if (current.value) emit('select', current.value.id)
 }
 watch(() => props.items, () => changePage(0))
 onBeforeUnmount(() => emit('cancel'))
 
 function choose(index: number) {
+  const entry = entries.value[index]
+  if (!entry) return
   selected.value = index
+  emit('select', entry.id)
   emit('prepare', group.value.start + index)
 }
 
@@ -107,14 +112,14 @@ function move(event: KeyboardEvent, index: number) {
           <circle r="104" fill="white" stroke="#95abc4" stroke-width="4"/>
           <circle r="99" fill="none" stroke="#e6ecf2" stroke-width="2"/>
         </svg>
-        <NuxtLink :to="current.to || undefined" :prefetch="false" class="dial-hub"
+        <NuxtLink :to="current.to || undefined" :prefetch="false" class="dial-hub" @click="emit('select', current.id)"
           :aria-label="action + ' · ' + current.label" :aria-disabled="!current.to || undefined"
           @mouseenter="emit('prepare', group.start + selected)" @mouseleave="emit('cancel')">
           <StorefrontImage :key="current.id" :src="current.image" :width="320" :height="320"
             loading="eager" sizes="144px lg:192px" alt="" />
         </NuxtLink>
       </div>
-      <NuxtLink :to="current.to || undefined" :prefetch="false" class="dial-open"
+      <NuxtLink :to="current.to || undefined" :prefetch="false" class="dial-open" @click="emit('select', current.id)"
         :aria-disabled="!current.to || undefined" @focus="emit('prepare', group.start + selected)" @blur="emit('cancel')">
         <span class="dial-number" dir="ltr">{{ current.number }}</span>
         <strong aria-live="polite">{{ current.label }}</strong>
@@ -125,7 +130,7 @@ function move(event: KeyboardEvent, index: number) {
     <ol class="dial-index">
       <li v-for="(entry, i) in entries" :key="entry.id">
         <NuxtLink :to="entry.to || undefined" :aria-disabled="!entry.to || undefined" :prefetch="false"
-          class="dial-row" :class="{ selected: selected === i }"
+          class="dial-row" @click="emit('select', entry.id)" :class="{ selected: selected === i }"
           @mouseenter="emit('prepare', group.start + i)" @mouseleave="emit('cancel')"
           @focus="emit('prepare', group.start + i)" @blur="emit('cancel')"
           @pointerdown="$event.pointerType === 'touch' && emit('prepare', group.start + i)" @pointercancel="emit('cancel')">
@@ -192,7 +197,7 @@ function move(event: KeyboardEvent, index: number) {
   border-radius: 50%;
   background: white;
 }
-.dial-hub img { width: 71%; height: 71%; object-fit: contain; }
+.dial-hub img { width: 71%; height: 71%; object-fit: contain; border-radius: 6%; }
 .dial-hub:focus-visible, .dial-open:focus-visible { outline: 3px solid #59e1ff; outline-offset: -3px; }
 .dial-open {
   display: flex;
