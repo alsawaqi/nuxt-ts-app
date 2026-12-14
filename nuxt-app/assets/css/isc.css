@@ -96,6 +96,11 @@
   .isc-shop .store-top .store-cart { padding-inline: clamp(.7rem,1.1vw,1.4rem); }
   .isc-shop .isc-search { clip-path:var(--isc-cut); }
 }
+@media (min-width: 64rem) and (max-width: 72rem) {
+  .isc-shop .store-search [role=combobox] { padding-inline: .75rem; }
+  .isc-shop .store-top .store-utilities { gap: .5rem; }
+  .isc-shop .store-top .store-register svg { display: none; }
+}
 .isc-shop .directory { --outline: #afbfce; --gap: clamp(.75rem,1vw,1.5rem); }
 .isc-shop:has(.directory) { background:white; }
 .isc-shop .directory:has(.directory-banner) { padding-block-start:0; }
