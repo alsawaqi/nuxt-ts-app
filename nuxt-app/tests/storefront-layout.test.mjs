@@ -21,9 +21,17 @@ test('the storefront can bypass sticky navigation without replacing the catalogu
   assert.ok(layout.indexOf('href="#store-content"') < layout.indexOf('<Header'))
 })
 
+test('the pie view pairs its dial with the same index and stacks both on mobile', async () => {
+  const home = await source('pages/index.vue')
+  const dial = await source('components/CategoryDial.vue')
+  assert.match(home, /<CategoryDial v-else-if="viewMode === 'pie'"/)
+  assert.match(dial, /grid-template-areas: "stage tools" "stage index"/)
+  assert.match(dial, /grid-template-areas: "tools" "stage" "index"/)
+  assert.match(dial, /role="radiogroup"/)
+})
+
 test('storefront grid track lists use Tailwind arbitrary-value spaces', async () => {
   const expectations = new Map([
-    ['pages/index.vue', ['lg:grid-cols-[minmax(280px,420px)_1fr]']],
     ['components/account/AccountAddresses.vue', ['grid-cols-[120px_1fr]']],
     ['components/account/AccountProfile.vue', ['grid-cols-[120px_1fr]']],
     ['components/account/AccountOrders.vue', ['lg:grid-cols-[minmax(0,1fr)_320px]']],

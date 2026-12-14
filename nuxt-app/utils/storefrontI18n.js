@@ -79,6 +79,10 @@ export const messages = {
     'home.gridView': 'Grid view',
     'home.listView': 'List view',
     'home.pieView': 'Pie chart view',
+    'home.previousGroup': 'Previous group',
+    'home.nextGroup': 'Next group',
+    'home.groupRange': '{start}–{end} of {total}',
+    'home.previewCategory': 'Preview {name}',
 
     'listing.filter': 'Filter',
     'listing.filters': 'Filters',
@@ -692,6 +696,10 @@ export const messages = {
     'home.gridView': 'عرض شبكي',
     'home.listView': 'عرض قائمة',
     'home.pieView': 'عرض دائري',
+    'home.previousGroup': 'المجموعة السابقة',
+    'home.nextGroup': 'المجموعة التالية',
+    'home.groupRange': '{start}–{end} من {total}',
+    'home.previewCategory': 'معاينة {name}',
 
     'listing.filter': 'تصفية',
     'listing.filters': 'الفلاتر',
