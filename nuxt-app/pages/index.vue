@@ -261,12 +261,17 @@ const levelItems = computed(() => {
 })
 
 // Retain a parent's filter when returning, without applying it to the next level.
+const lastDialChoice = new Map<string, string | number>()
 const filtersByPath = ref<Record<string, string>>({})
 const levelPath = computed(() => [selectedDepartment.value, selectedSubCategory.value].join('/'))
 const filterInput = ref<HTMLInputElement>()
 const nameFilter = computed({
   get: () => filtersByPath.value[levelPath.value] || '',
-  set: (value: string) => { filtersByPath.value[levelPath.value] = value },
+  set: (value: string) => {
+    // Even a no-match query unmounts the dial. Clearing it starts at the first result.
+    lastDialChoice.delete(levelPath.value)
+    filtersByPath.value[levelPath.value] = value
+  },
 })
 // Keep the printed catalogue position stable while the buyer filters a level.
 const cataloguePosition = computed(() => new Map(
@@ -279,7 +284,6 @@ const categoryItems = computed(() => {
   return levelItems.value.filter(item => getItemName(item).toLowerCase().includes(query))
 })
 
-const lastDialChoice = new Map<string, string | number>()
 const branchGrid = ref<HTMLElement>()
 const warmed = new Set<number>()
 watch(levelPath, () => {

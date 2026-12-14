@@ -86,6 +86,11 @@ test('all views share a filter scoped to each category level without downloading
   page.nameFilter.value = 'elect'
   assert.equal(page.slices.value[0].number, '02')
   assert.equal(page.slices.value[0].to.query.deptId, 2)
+  page.lastDialChoice.set(page.levelPath.value, 2)
+  page.nameFilter.value = 'no match'
+  assert.equal(page.slices.value.length, 0)
+  page.clearFilter()
+  assert.equal(page.lastDialChoice.has(page.levelPath.value), false)
   page.nameFilter.value = ' MOTor '
   await follow(page.itemLocation(page.categoryItems.value[0]))
   assert.equal(page.nameFilter.value, '')
